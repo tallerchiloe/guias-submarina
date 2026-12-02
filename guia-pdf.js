@@ -173,6 +173,38 @@
       { etiqueta: 'RUT:' }
     ]);
 
+    // ---------- Registro fotográfico (opcional) ----------
+    const fotos = (datos.fotos || []).filter(f => f && f.dataUrl);
+    if (fotos.length) {
+      const celdaW = (W - 2 * M - 8) / 2;
+      const celdaH = (H - 2 * M - 30 - 8) / 2;
+      fotos.forEach((f, i) => {
+        if (i % 4 === 0) {
+          doc.addPage();
+          doc.setFillColor(...AZUL);
+          doc.rect(M, M, W - 2 * M, 9, 'F');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10.5);
+          doc.setTextColor(255, 255, 255);
+          doc.text('REGISTRO FOTOGRÁFICO · GUÍA N° ' + numero, M + 4, M + 6.2);
+        }
+        const k = i % 4;
+        const x = M + (k % 2) * (celdaW + 8);
+        const y0 = M + 16 + Math.floor(k / 2) * (celdaH + 8);
+        doc.setDrawColor(...BORDE);
+        doc.setLineWidth(0.3);
+        doc.rect(x, y0, celdaW, celdaH);
+        const w0 = f.ancho || 4, h0 = f.alto || 3;
+        const esc = Math.min((celdaW - 4) / w0, (celdaH - 10) / h0);
+        const w = w0 * esc, h = h0 * esc;
+        doc.addImage(f.dataUrl, 'JPEG', x + (celdaW - w) / 2, y0 + 2 + (celdaH - 10 - h) / 2, w, h, undefined, 'FAST');
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(...GRIS);
+        doc.text('Foto ' + (i + 1) + ' de ' + fotos.length, x + celdaW / 2, y0 + celdaH - 3, { align: 'center' });
+      });
+    }
+
     // ---------- Pie de página ----------
     const paginas = doc.getNumberOfPages();
     for (let i = 1; i <= paginas; i++) {

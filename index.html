@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guías de Despacho · Submarina Chiloé</title>
-<link rel="icon" href="logo.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b3c5d">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Guías SC">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -59,6 +66,17 @@
   dialog::backdrop { background: rgba(10, 30, 45, .5); }
   dialog p { color: var(--suave); font-size: .9rem; margin-top: 0; }
   dialog .campo { margin-bottom: 14px; }
+  .fotos-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .fotos-btns label.btn { display: inline-block; margin: 0; color: var(--azul); font-size: .95rem; }
+  .fotos-btns input { display: none; }
+  .fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 10px; }
+  .foto { position: relative; border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; background: #fff; }
+  .foto img { width: 100%; height: 90px; object-fit: cover; display: block; }
+  .foto span { display: block; font-size: .72rem; color: var(--suave); text-align: center; padding: 2px; }
+  .foto button { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(192,57,43,.9); color: #fff; font-size: 1rem; cursor: pointer; line-height: 1; }
+  .ayuda { font-size: .8rem; color: var(--suave); margin-top: 6px; }
+  #btnInstalar { display: none; }
+  #iosAyuda { display: none; background: var(--celeste); color: var(--azul); padding: 10px 14px; border-radius: 10px; font-size: .9rem; margin-bottom: 16px; }
 </style>
 </head>
 <body>
@@ -66,11 +84,13 @@
   <div class="barra">
     <img src="logo.png" alt="Submarina Chiloé" onerror="this.style.display='none'">
     <h1>Guías de Despacho</h1>
+    <button id="btnInstalar" title="Instalar en este dispositivo">📲 Instalar</button>
     <button id="btnConfig" title="Configuración">⚙ Configurar</button>
   </div>
 </header>
 
 <main>
+  <div id="iosAyuda">📲 Para instalar en iPhone: toca <b>Compartir</b> (cuadro con flecha) y luego <b>Agregar a inicio</b>.</div>
   <section class="tarjeta">
     <h2>Nueva guía <span class="proximo" id="proximo">N° --</span></h2>
     <form id="form" autocomplete="off">
@@ -92,6 +112,16 @@
 
       <div style="margin-top:16px"><label for="retira">Retira (quién se lleva los insumos o ROV)</label><input id="retira" list="listaRetira" placeholder="Nombre de quien retira"></div>
       <datalist id="listaRetira"></datalist>
+
+      <div style="margin-top:16px">
+        <label>Fotos de lo enviado (opcional, máx. 8)</label>
+        <div class="fotos-btns">
+          <label class="btn btn-sec">📷 Tomar foto<input type="file" id="fotoCamara" accept="image/*" capture="environment"></label>
+          <label class="btn btn-sec">🖼 Elegir de la galería<input type="file" id="fotoGaleria" accept="image/*" multiple></label>
+        </div>
+        <div class="fotos" id="fotos"></div>
+        <div class="ayuda" id="fotosAyuda">Las fotos se achican automáticamente para que el PDF quede liviano. Van en una hoja aparte al final de la guía.</div>
+      </div>
 
       <div class="acciones">
         <button type="submit" class="btn btn-principal" id="btnGenerar">Generar guía PDF</button>
@@ -189,7 +219,54 @@ function leerDatos() {
            items: leerItems(), observaciones: $('obs').value.trim(), retira: $('retira').value.trim() };
 }
 function hoy() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
-function limpiar() { $('centro').value = ''; $('piloto').value = ''; $('obs').value = ''; $('retira').value = ''; $('items').innerHTML = ''; agregarItem(); $('fecha').value = hoy(); }
+function limpiar() { $('centro').value = ''; $('piloto').value = ''; $('obs').value = ''; $('retira').value = ''; $('items').innerHTML = ''; agregarItem(); $('fecha').value = hoy(); fotos = []; dibujarFotos(); }
+
+// ---------- Fotos (se comprimen en el teléfono antes de usarlas) ----------
+const MAX_FOTOS = 8, LADO_MAX = 1280, PESO_OBJETIVO = 220 * 1024;
+let fotos = [];
+function cargarImagen(file) {
+  return new Promise((ok, mal) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); mal(new Error('No se pudo leer la imagen ' + file.name)); };
+    img.src = url;
+  });
+}
+async function comprimir(file) {
+  const img = await cargarImagen(file);
+  let w = img.naturalWidth, h = img.naturalHeight;
+  const e = Math.min(1, LADO_MAX / Math.max(w, h));
+  w = Math.round(w * e); h = Math.round(h * e);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+  let q = 0.72, dataUrl = c.toDataURL('image/jpeg', q);
+  while (dataUrl.length * 0.75 > PESO_OBJETIVO && q > 0.4) { q -= 0.08; dataUrl = c.toDataURL('image/jpeg', q); }
+  return { dataUrl, ancho: w, alto: h, kb: Math.round(dataUrl.length * 0.75 / 1024) };
+}
+async function agregarFotos(files) {
+  const lista = [...files];
+  if (fotos.length + lista.length > MAX_FOTOS) aviso($('aviso'), 'error', `⚠ Máximo ${MAX_FOTOS} fotos por guía. Se agregan solo las primeras.`);
+  for (const f of lista.slice(0, MAX_FOTOS - fotos.length)) {
+    try { fotos.push(await comprimir(f)); } catch (e) { aviso($('aviso'), 'error', '⚠ ' + esc(e.message)); }
+    dibujarFotos();
+  }
+}
+function dibujarFotos() {
+  $('fotos').innerHTML = '';
+  fotos.forEach((f, i) => {
+    const d = document.createElement('div'); d.className = 'foto';
+    d.innerHTML = `<img src="${f.dataUrl}" alt="Foto ${i + 1}"><span>${f.kb} KB</span><button type="button" title="Quitar">×</button>`;
+    d.querySelector('button').onclick = () => { fotos.splice(i, 1); dibujarFotos(); };
+    $('fotos').appendChild(d);
+  });
+  const total = fotos.reduce((s, f) => s + f.kb, 0);
+  $('fotosAyuda').textContent = fotos.length
+    ? `${fotos.length} foto(s) · ${total} KB en total. Van en una hoja aparte al final de la guía.`
+    : 'Las fotos se achican automáticamente para que el PDF quede liviano. Van en una hoja aparte al final de la guía.';
+}
+$('fotoCamara').onchange = e => { agregarFotos(e.target.files); e.target.value = ''; };
+$('fotoGaleria').onchange = e => { agregarFotos(e.target.files); e.target.value = ''; };
 
 // ---------- Historial ----------
 async function cargarHistorial() {
@@ -223,7 +300,7 @@ $('form').addEventListener('submit', async ev => {
     aviso($('aviso'), 'info', 'Reservando número correlativo…');
     const { numero } = await api('crear', { datos });
     const num = GuiaPDF.formatoNumero(numero);
-    const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero }, datos), logo);
+    const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero, fotos }, datos), logo);
     const nombre = `Guia_Despacho_${num}_${datos.centro.replace(/[^\wáéíóúñÁÉÍÓÚÑ-]+/g, '_')}.pdf`;
     doc.save(nombre);
     aviso($('aviso'), 'info', `Guía N° ${num} descargada. Guardando copia en Google Drive…`);
@@ -238,7 +315,7 @@ $('form').addEventListener('submit', async ev => {
 });
 
 $('btnVista').onclick = () => {
-  const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero: 'BORRADOR' }, leerDatos()), logo);
+  const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero: 'BORRADOR', fotos }, leerDatos()), logo);
   window.open(doc.output('bloburl'), '_blank');
 };
 $('btnItem').onclick = () => agregarItem();
@@ -253,6 +330,17 @@ $('cfgGuardar').onclick = async () => {
   try { await api('ping'); aviso($('cfgAviso'), 'ok', '✅ Conectado con Google Drive.'); cargarHistorial(); setTimeout(() => $('dlg').close(), 900); }
   catch (e) { aviso($('cfgAviso'), 'error', '⚠ ' + esc(e.message)); }
 };
+
+// ---------- Instalar como app ----------
+let eventoInstalar = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); eventoInstalar = e; $('btnInstalar').style.display = 'inline-block'; });
+$('btnInstalar').onclick = async () => {
+  if (!eventoInstalar) return;
+  eventoInstalar.prompt(); await eventoInstalar.userChoice; eventoInstalar = null; $('btnInstalar').style.display = 'none';
+};
+const enApp = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !enApp) $('iosAyuda').style.display = 'block';
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ---------- Inicio ----------
 (async function () {

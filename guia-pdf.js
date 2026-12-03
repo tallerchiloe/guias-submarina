@@ -61,7 +61,8 @@
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...GRIS);
-    doc.text('Documento de uso interno', bx + bw / 2, by + 24.8, { align: 'center' });
+    if (datos.taller) { doc.setFont('helvetica', 'bold'); doc.setTextColor(...AZUL); }
+    doc.text(datos.taller ? String(datos.taller).toUpperCase() : 'Documento de uso interno', bx + bw / 2, by + 24.8, { align: 'center' });
 
     let y = M + altoEnc + 5;
     doc.setDrawColor(...AZUL);
@@ -212,7 +213,7 @@
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(...GRIS);
-      doc.text('Submarina Chiloé · Guía de Despacho N° ' + numero +
+      doc.text('Submarina Chiloé · ' + (datos.taller ? datos.taller + ' · ' : '') + 'Guía de Despacho N° ' + numero +
                ' · Documento de control interno, sin validez tributaria', W / 2, H - 8, { align: 'center' });
     }
     return doc;

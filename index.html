@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-<script src="guia-pdf.js?v=3"></script>
+<script src="guia-pdf.js?v=4"></script>
 <style>
   :root {
     --azul: #0b3c5d; --azul-2: #1d6a96; --celeste: #e8f2f8; --fondo: #f3f7fa;
@@ -76,6 +76,9 @@
   .foto button { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(192,57,43,.9); color: #fff; font-size: 1rem; cursor: pointer; line-height: 1; }
   .ayuda { font-size: .8rem; color: var(--suave); margin-top: 6px; }
   #btnInstalar { display: none; }
+  .talleres { display: flex; gap: 6px; background: var(--blanco); border: 1px solid var(--borde); border-radius: 12px; padding: 5px; margin-bottom: 16px; }
+  .talleres button { flex: 1; border: 0; border-radius: 9px; padding: 11px 8px; font: inherit; font-weight: 600; background: transparent; color: var(--suave); cursor: pointer; }
+  .talleres button.activo { background: var(--azul); color: #fff; }
   #iosAyuda { display: none; background: var(--celeste); color: var(--azul); padding: 10px 14px; border-radius: 10px; font-size: .9rem; margin-bottom: 16px; }
 </style>
 </head>
@@ -91,8 +94,12 @@
 
 <main>
   <div id="iosAyuda">📲 Para instalar en iPhone: toca <b>Compartir</b> (cuadro con flecha) y luego <b>Agregar a inicio</b>.</div>
+  <div class="talleres" id="talleres">
+    <button type="button" data-t="chiloe">🏭 Taller Chiloé</button>
+    <button type="button" data-t="pmontt">🏭 Taller Puerto Montt</button>
+  </div>
   <section class="tarjeta">
-    <h2>Nueva guía <span class="proximo" id="proximo">N° --</span></h2>
+    <h2>Nueva guía · <span id="nombreTaller1">Taller Chiloé</span> <span class="proximo" id="proximo">N° --</span></h2>
     <form id="form" autocomplete="off">
       <div class="grid">
         <div><label for="fecha">Fecha</label><input type="date" id="fecha" required></div>
@@ -132,7 +139,7 @@
   </section>
 
   <section class="tarjeta">
-    <h2>Historial <button class="btn btn-sec" id="btnRecargar" style="margin-left:auto;padding:6px 12px;font-size:.85rem">Actualizar</button></h2>
+    <h2>Historial · <span id="nombreTaller2">Taller Chiloé</span> <button class="btn btn-sec" id="btnRecargar" style="margin-left:auto;padding:6px 12px;font-size:.85rem">Actualizar</button></h2>
     <div class="tabla-wrap">
       <table>
         <thead><tr><th>N°</th><th>Fecha</th><th>Centro de cultivo</th><th>Piloto</th><th>PDF</th></tr></thead>
@@ -167,6 +174,19 @@ const cfg = {
   get url() { return almacen.get('sc_url') || URL_APPS_SCRIPT_DEFECTO; },
   get clave() { return almacen.get('sc_clave'); }
 };
+const TALLERES = { chiloe: { nombre: 'Taller Chiloé', corto: '' }, pmontt: { nombre: 'Taller Puerto Montt', corto: 'PM' } };
+let taller = TALLERES[almacen.get('sc_taller')] ? almacen.get('sc_taller') : 'chiloe';
+function mostrarTaller() {
+  document.querySelectorAll('#talleres button').forEach(b => b.classList.toggle('activo', b.dataset.t === taller));
+  $('nombreTaller1').textContent = $('nombreTaller2').textContent = TALLERES[taller].nombre;
+}
+document.querySelectorAll('#talleres button').forEach(b => b.onclick = () => {
+  if (b.dataset.t === taller) return;
+  taller = b.dataset.t; almacen.set('sc_taller', taller); mostrarTaller();
+  $('proximo').textContent = 'N° --'; $('aviso').className = 'aviso';
+  ['listaCentros', 'listaPilotos', 'listaRetira'].forEach(id => $(id).innerHTML = '');
+  cargarHistorial();
+});
 const libPDF = { jsPDF: window.jspdf.jsPDF, autoTable: (doc, o) => doc.autoTable(o) };
 let logo = null;
 
@@ -187,7 +207,7 @@ async function api(accion, extra) {
   const r = await fetch(cfg.url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(Object.assign({ accion, clave: cfg.clave }, extra || {}))
+    body: JSON.stringify(Object.assign({ accion, clave: cfg.clave, taller }, extra || {}))
   });
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || 'Error desconocido');
@@ -272,9 +292,11 @@ $('fotoGaleria').onchange = e => { agregarFotos(e.target.files); e.target.value 
 async function cargarHistorial() {
   const tb = $('historial');
   if (!cfg.url || !cfg.clave) return;
+  const pedido = taller;
   tb.innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
   try {
     const j = await api('listar');
+    if (pedido !== taller) return; // cambiaron de taller mientras cargaba
     $('listaCentros').innerHTML = j.centros.map(c => `<option value="${esc(c)}">`).join('');
     $('listaPilotos').innerHTML = j.pilotos.map(p => `<option value="${esc(p)}">`).join('');
     $('listaRetira').innerHTML = (j.retiran || []).map(p => `<option value="${esc(p)}">`).join('');
@@ -296,17 +318,19 @@ $('form').addEventListener('submit', async ev => {
   const datos = leerDatos();
   if (!datos.items.length && !confirm('La guía no tiene líneas de detalle. ¿Generarla igual?')) return;
   const btn = $('btnGenerar'); btn.disabled = true;
+  const tk = taller, t = TALLERES[tk];
+  if (!confirm(`¿Crear la guía para ${t.nombre}?`)) { btn.disabled = false; return; }
   try {
-    aviso($('aviso'), 'info', 'Reservando número correlativo…');
-    const { numero } = await api('crear', { datos });
+    aviso($('aviso'), 'info', `Reservando número correlativo de ${t.nombre}…`);
+    const { numero } = await api('crear', { datos, taller: tk });
     const num = GuiaPDF.formatoNumero(numero);
-    const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero, fotos }, datos), logo);
-    const nombre = `Guia_Despacho_${num}_${datos.centro.replace(/[^\wáéíóúñÁÉÍÓÚÑ-]+/g, '_')}.pdf`;
+    const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero, fotos, taller: t.nombre }, datos), logo);
+    const nombre = `Guia_Despacho_${t.corto ? t.corto + '_' : ''}${num}_${datos.centro.replace(/[^\wáéíóúñÁÉÍÓÚÑ-]+/g, '_')}.pdf`;
     doc.save(nombre);
     aviso($('aviso'), 'info', `Guía N° ${num} descargada. Guardando copia en Google Drive…`);
     const base64 = doc.output('datauristring').split(',')[1];
-    const r = await api('guardarPdf', { numero, nombre, base64 });
-    aviso($('aviso'), 'ok', `✅ Guía N° ${num} creada y guardada en Drive. <a href="${esc(r.url)}" target="_blank" rel="noopener">Ver en Drive</a>`);
+    const r = await api('guardarPdf', { numero, nombre, base64, taller: tk });
+    aviso($('aviso'), 'ok', `✅ ${t.nombre}: guía N° ${num} creada y guardada en Drive. <a href="${esc(r.url)}" target="_blank" rel="noopener">Ver en Drive</a>`);
     limpiar();
     cargarHistorial();
   } catch (e) {
@@ -315,7 +339,7 @@ $('form').addEventListener('submit', async ev => {
 });
 
 $('btnVista').onclick = () => {
-  const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero: 'BORRADOR', fotos }, leerDatos()), logo);
+  const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero: 'BORRADOR', fotos, taller: TALLERES[taller].nombre }, leerDatos()), logo);
   window.open(doc.output('bloburl'), '_blank');
 };
 $('btnItem').onclick = () => agregarItem();
@@ -344,6 +368,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 
 // ---------- Inicio ----------
 (async function () {
+  mostrarTaller();
   limpiar();
   logo = await cargarLogo();
   if (!cfg.url || !cfg.clave) $('dlg').showModal(); else cargarHistorial();

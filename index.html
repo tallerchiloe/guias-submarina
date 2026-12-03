@@ -94,7 +94,7 @@
 
 <main>
   <div id="iosAyuda">📲 Para instalar en iPhone: toca <b>Compartir</b> (cuadro con flecha) y luego <b>Agregar a inicio</b>.</div>
-  <div class="talleres" id="talleres">
+  <div class="talleres" id="talleres" style="display:none">
     <button type="button" data-t="chiloe">🏭 Taller Chiloé</button>
     <button type="button" data-t="pmontt">🏭 Taller Puerto Montt</button>
   </div>
@@ -175,10 +175,12 @@ const cfg = {
   get clave() { return almacen.get('sc_clave'); }
 };
 const TALLERES = { chiloe: { nombre: 'Taller Chiloé', corto: '' }, pmontt: { nombre: 'Taller Puerto Montt', corto: 'PM' } };
-let taller = TALLERES[almacen.get('sc_taller')] ? almacen.get('sc_taller') : 'chiloe';
+// Cada link es de un área: tallerpmc.github.io = Puerto Montt; tallerchiloe.github.io = Chiloé.
+let taller = /^tallerpmc\./i.test(location.hostname) ? 'pmontt' : 'chiloe';
 function mostrarTaller() {
   document.querySelectorAll('#talleres button').forEach(b => b.classList.toggle('activo', b.dataset.t === taller));
   $('nombreTaller1').textContent = $('nombreTaller2').textContent = TALLERES[taller].nombre;
+  document.title = 'Guías de Despacho · ' + TALLERES[taller].nombre;
 }
 document.querySelectorAll('#talleres button').forEach(b => b.onclick = () => {
   if (b.dataset.t === taller) return;

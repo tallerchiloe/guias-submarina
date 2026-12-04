@@ -189,6 +189,8 @@ document.querySelectorAll('#talleres button').forEach(b => b.onclick = () => {
   ['listaCentros', 'listaPilotos', 'listaRetira'].forEach(id => $(id).innerHTML = '');
   cargarHistorial();
 });
+// Puerto Montt entra sin clave; Chiloé la pide.
+function conectado() { return !!(cfg.url && (cfg.clave || taller === 'pmontt')); }
 const libPDF = { jsPDF: window.jspdf.jsPDF, autoTable: (doc, o) => doc.autoTable(o) };
 let logo = null;
 
@@ -205,7 +207,7 @@ async function cargarLogo() {
 }
 
 async function api(accion, extra) {
-  if (!cfg.url || !cfg.clave) throw new Error('Falta configurar la conexión (botón ⚙).');
+  if (!conectado()) throw new Error('Falta configurar la conexión (botón ⚙).');
   const r = await fetch(cfg.url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -293,7 +295,7 @@ $('fotoGaleria').onchange = e => { agregarFotos(e.target.files); e.target.value 
 // ---------- Historial ----------
 async function cargarHistorial() {
   const tb = $('historial');
-  if (!cfg.url || !cfg.clave) return;
+  if (!conectado()) return;
   const pedido = taller;
   tb.innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
   try {
@@ -373,7 +375,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   mostrarTaller();
   limpiar();
   logo = await cargarLogo();
-  if (!cfg.url || !cfg.clave) $('dlg').showModal(); else cargarHistorial();
+  if (!conectado()) $('dlg').showModal(); else cargarHistorial();
 })();
 </script>
 </body>

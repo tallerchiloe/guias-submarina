@@ -101,6 +101,7 @@
   <section class="tarjeta">
     <h2><span>Nueva guía · <span id="nombreTaller1">Taller Chiloé</span></span> <span class="proximo" id="proximo">N° --</span></h2>
     <form id="form" autocomplete="off">
+      <div class="aviso" id="avisoBorrador" style="margin:0 0 14px"></div>
       <div class="grid">
         <div><label for="fecha">Fecha</label><input type="date" id="fecha" required></div>
         <div><label for="centro">Centro de cultivo</label><input id="centro" list="listaCentros" required placeholder="Ej: Centro Huyar"></div>
@@ -133,6 +134,7 @@
       <div class="acciones">
         <button type="submit" class="btn btn-principal" id="btnGenerar">Generar guía PDF</button>
         <button type="button" class="btn btn-sec" id="btnVista">Vista previa (sin número)</button>
+        <span class="ayuda" id="estadoBorrador" style="align-self:center;margin:0"></span>
       </div>
       <div class="aviso" id="aviso"></div>
     </form>
@@ -243,7 +245,7 @@ function leerDatos() {
            items: leerItems(), observaciones: $('obs').value.trim(), retira: $('retira').value.trim() };
 }
 function hoy() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
-function limpiar() { $('centro').value = ''; $('piloto').value = ''; $('obs').value = ''; $('retira').value = ''; $('items').innerHTML = ''; agregarItem(); $('fecha').value = hoy(); fotos = []; dibujarFotos(); }
+function limpiar() { $('centro').value = ''; $('piloto').value = ''; $('obs').value = ''; $('retira').value = ''; $('items').innerHTML = ''; agregarItem(); $('fecha').value = hoy(); restaurando = true; fotos = []; dibujarFotos(); restaurando = false; $('estadoBorrador').textContent = ''; $('avisoBorrador').className = 'aviso'; }
 
 // ---------- Fotos (se comprimen en el teléfono antes de usarlas) ----------
 const MAX_FOTOS = 8, LADO_MAX = 1280, PESO_OBJETIVO = 220 * 1024;
@@ -288,9 +290,54 @@ function dibujarFotos() {
   $('fotosAyuda').textContent = fotos.length
     ? `${fotos.length} foto(s) · ${total} KB en total. Van en una hoja aparte al final de la guía.`
     : 'Las fotos se achican automáticamente para que el PDF quede liviano. Van en una hoja aparte al final de la guía.';
+  guardarBorrador();
 }
 $('fotoCamara').onchange = e => { agregarFotos(e.target.files); e.target.value = ''; };
 $('fotoGaleria').onchange = e => { agregarFotos(e.target.files); e.target.value = ''; };
+
+// ---------- Borrador automático (se guarda en este celular mientras escribes) ----------
+const CLAVE_BORRADOR = 'sc_borrador_' + taller;
+let restaurando = false, tBorrador = null;
+function hayContenido(d) { return !!(d.centro || d.piloto || d.observaciones || d.retira || d.items.length || fotos.length); }
+function guardarBorrador() {
+  if (restaurando) return;
+  clearTimeout(tBorrador);
+  tBorrador = setTimeout(() => {
+    const d = leerDatos();
+    if (!hayContenido(d)) { borrarBorrador(); $('estadoBorrador').textContent = ''; return; }
+    let sinFotos = false;
+    try { localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ d, fotos, t: Date.now() })); }
+    catch (e) {
+      sinFotos = true;
+      try { localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ d, fotos: [], t: Date.now(), sinFotos: true })); } catch (e2) { $('estadoBorrador').textContent = ''; return; }
+    }
+    $('estadoBorrador').textContent = sinFotos ? '💾 Borrador guardado (sin fotos, no cupieron)' : '💾 Borrador guardado en este celular';
+  }, 400);
+}
+function borrarBorrador() { clearTimeout(tBorrador); try { localStorage.removeItem(CLAVE_BORRADOR); } catch (e) {} }
+function leerBorrador() { try { return JSON.parse(localStorage.getItem(CLAVE_BORRADOR) || 'null'); } catch (e) { return null; } }
+function restaurarBorrador(b) {
+  restaurando = true;
+  const d = b.d || {};
+  $('fecha').value = d.fecha || hoy();
+  $('centro').value = d.centro || ''; $('piloto').value = d.piloto || '';
+  $('obs').value = d.observaciones || ''; $('retira').value = d.retira || '';
+  $('items').innerHTML = '';
+  (d.items && d.items.length ? d.items : [{}]).forEach(i => agregarItem(i));
+  fotos = Array.isArray(b.fotos) ? b.fotos : [];
+  dibujarFotos();
+  restaurando = false;
+  let hora = '';
+  try { hora = new Date(b.t).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+  $('avisoBorrador').className = 'aviso info';
+  $('avisoBorrador').innerHTML = '📝 Se recuperó la guía que tenías sin terminar' + (hora ? ' (' + esc(hora) + ')' : '') + '.' +
+    (b.sinFotos ? ' Las fotos no se alcanzaron a guardar: vuelve a agregarlas.' : '') +
+    ' <button type="button" class="btn btn-sec" id="btnDescartar" style="padding:4px 10px;margin-left:6px">Descartar borrador</button>';
+  $('btnDescartar').onclick = () => { if (confirm('¿Borrar el borrador y empezar una guía nueva?')) { borrarBorrador(); limpiar(); } };
+  $('estadoBorrador').textContent = '💾 Borrador guardado en este celular';
+}
+$('form').addEventListener('input', guardarBorrador);
+$('form').addEventListener('click', e => { if (e.target.closest('button')) guardarBorrador(); });
 
 // ---------- Historial ----------
 async function cargarHistorial() {
@@ -331,6 +378,7 @@ $('form').addEventListener('submit', async ev => {
     const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero, fotos, taller: t.nombre }, datos), logo);
     const nombre = `Guia_Despacho_${t.corto ? t.corto + '_' : ''}${num}_${datos.centro.replace(/[^\wáéíóúñÁÉÍÓÚÑ-]+/g, '_')}.pdf`;
     doc.save(nombre);
+    borrarBorrador(); // la guía ya existe: el borrador ya no hace falta
     aviso($('aviso'), 'info', `Guía N° ${num} descargada. Guardando copia en Google Drive…`);
     const base64 = doc.output('datauristring').split(',')[1];
     const r = await api('guardarPdf', { numero, nombre, base64, taller: tk });
@@ -374,6 +422,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 (async function () {
   mostrarTaller();
   limpiar();
+  const borrador = leerBorrador();
+  if (borrador) restaurarBorrador(borrador);
   logo = await cargarLogo();
   if (!conectado()) $('dlg').showModal(); else cargarHistorial();
 })();

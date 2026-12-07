@@ -173,7 +173,8 @@ const almacen = {
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 };
 const cfg = {
-  get url() { return almacen.get('sc_url') || URL_APPS_SCRIPT_DEFECTO; },
+  // Solo se acepta una URL real de Apps Script; si se guardó otra cosa, se usa la de fábrica.
+  get url() { const u = almacen.get('sc_url').trim(); return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) ? u : URL_APPS_SCRIPT_DEFECTO; },
   get clave() { return almacen.get('sc_clave'); }
 };
 const TALLERES = { chiloe: { nombre: 'Taller Chiloé', corto: '' }, pmontt: { nombre: 'Taller Puerto Montt', corto: 'PM' } };
@@ -401,7 +402,9 @@ $('btnRecargar').onclick = cargarHistorial;
 $('btnConfig').onclick = () => { $('cfgUrl').value = cfg.url; $('cfgClave').value = cfg.clave; $('cfgAviso').className = 'aviso'; $('dlg').showModal(); };
 $('cfgCerrar').onclick = () => $('dlg').close();
 $('cfgGuardar').onclick = async () => {
-  almacen.set('sc_url', $('cfgUrl').value.trim());
+  const u = $('cfgUrl').value.trim();
+  if (u && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) { aviso($('cfgAviso'), 'error', '⚠ Esa no es una URL de Apps Script. Deja el campo vacío para usar la de fábrica.'); return; }
+  almacen.set('sc_url', u);
   almacen.set('sc_clave', $('cfgClave').value.trim());
   try { await api('ping'); aviso($('cfgAviso'), 'ok', '✅ Conectado con Google Drive.'); cargarHistorial(); setTimeout(() => $('dlg').close(), 900); }
   catch (e) { aviso($('cfgAviso'), 'error', '⚠ ' + esc(e.message)); }

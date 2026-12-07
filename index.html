@@ -301,7 +301,7 @@ const CLAVE_BORRADOR = 'sc_borrador_' + taller;
 let restaurando = false, tBorrador = null;
 function hayContenido(d) { return !!(d.centro || d.piloto || d.observaciones || d.retira || d.items.length || fotos.length); }
 function guardarBorrador() {
-  if (restaurando) return;
+  if (restaurando || completar !== null) return;
   clearTimeout(tBorrador);
   tBorrador = setTimeout(() => {
     const d = leerDatos();
@@ -354,15 +354,60 @@ async function cargarHistorial() {
     $('listaRetira').innerHTML = (j.retiran || []).map(p => `<option value="${esc(p)}">`).join('');
     const ultimo = j.guias.length ? Math.max(...j.guias.map(g => Number(g.numero) || 0)) : 0;
     $('proximo').textContent = 'Próxima: N° ' + GuiaPDF.formatoNumero(ultimo + 1);
+    ultimasGuias = j.guias;
     tb.innerHTML = j.guias.length ? j.guias.map(g => `<tr>
         <td><strong>${esc(GuiaPDF.formatoNumero(g.numero))}</strong></td><td>${esc(g.fecha)}</td>
         <td>${esc(g.centro)}</td><td>${esc(g.piloto)}</td>
-        <td>${g.pdf ? `<a href="${esc(g.pdf)}" target="_blank" rel="noopener">Abrir</a>` : '—'}</td></tr>`).join('')
+        <td>${g.pdf ? `<a href="${esc(g.pdf)}" target="_blank" rel="noopener">Abrir</a>`
+             : `<button type="button" class="btn btn-sec" style="padding:5px 10px;font-size:.85rem" data-completar="${esc(g.numero)}">Subir PDF</button>`}</td></tr>`).join('')
       : '<tr><td colspan="5">Aún no hay guías. ¡Crea la primera!</td></tr>';
   } catch (e) {
     tb.innerHTML = `<tr><td colspan="5" style="color:var(--error)">${esc(e.message)}</td></tr>`;
   }
 }
+
+// ---------- Completar una guía que quedó sin PDF ----------
+let ultimasGuias = [], completar = null;
+function completarGuia(numero, datos) {
+  completar = Number(numero);
+  restaurando = true;
+  $('fecha').value = datos.fecha || hoy();
+  $('centro').value = datos.centro || ''; $('piloto').value = datos.piloto || '';
+  $('obs').value = datos.observaciones || ''; $('retira').value = datos.retira || '';
+  $('items').innerHTML = '';
+  (datos.items && datos.items.length ? datos.items : [{}]).forEach(i => agregarItem(i));
+  dibujarFotos();
+  restaurando = false;
+  const num = GuiaPDF.formatoNumero(completar);
+  $('btnGenerar').textContent = `Guardar PDF de la guía N° ${num}`;
+  $('avisoBorrador').className = 'aviso info';
+  $('avisoBorrador').innerHTML = `🧾 Completando la <b>guía N° ${num}</b> (ya tiene su número). Revisa los datos, agrega las fotos si quieres y toca «Guardar PDF de la guía N° ${num}». ` +
+    '<button type="button" class="btn btn-sec" id="btnCancelarCompletar" style="padding:4px 10px;margin-left:6px">Cancelar</button>';
+  $('btnCancelarCompletar').onclick = () => salirCompletar(true);
+  $('form').scrollIntoView({ behavior: 'smooth' });
+}
+function salirCompletar(recargarBorrador) {
+  if (completar === null) return;
+  completar = null;
+  $('btnGenerar').textContent = 'Generar guía PDF';
+  $('avisoBorrador').className = 'aviso';
+  if (recargarBorrador) { limpiar(); const b = leerBorrador(); if (b) restaurarBorrador(b); }
+}
+function detalleAItems(texto) {
+  return String(texto || '').split(' | ').filter(Boolean).map(x => {
+    const m = x.match(/^(\d+(?:[.,]\d+)?)\s+(.*)$/);
+    return m ? { cantidad: m[1], descripcion: m[2] } : { cantidad: '', descripcion: x };
+  });
+}
+$('historial').addEventListener('click', e => {
+  const b = e.target.closest('[data-completar]');
+  if (!b) return;
+  const g = ultimasGuias.find(x => String(x.numero) === b.dataset.completar);
+  if (!g) return;
+  fotos = [];
+  completarGuia(g.numero, { fecha: g.fechaIso || '', centro: g.centro, piloto: g.piloto, observaciones: g.observaciones || '',
+                            retira: g.retira || '', items: detalleAItems(g.detalle) });
+});
 
 // ---------- Generar ----------
 $('form').addEventListener('submit', async ev => {
@@ -371,21 +416,32 @@ $('form').addEventListener('submit', async ev => {
   if (!datos.items.length && !confirm('La guía no tiene líneas de detalle. ¿Generarla igual?')) return;
   const btn = $('btnGenerar'); btn.disabled = true;
   const tk = taller, t = TALLERES[tk];
-  if (!confirm(`¿Crear la guía para ${t.nombre}?`)) { btn.disabled = false; return; }
+  const enCompletar = completar;
+  if (!enCompletar && !confirm(`¿Crear la guía para ${t.nombre}?`)) { btn.disabled = false; return; }
   try {
-    aviso($('aviso'), 'info', `Reservando número correlativo de ${t.nombre}…`);
-    const { numero } = await api('crear', { datos, taller: tk });
+    let numero = enCompletar;
+    if (!enCompletar) {
+      aviso($('aviso'), 'info', `Reservando número correlativo de ${t.nombre}…`);
+      numero = (await api('crear', { datos, taller: tk })).numero;
+    }
     const num = GuiaPDF.formatoNumero(numero);
     const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero, fotos, taller: t.nombre }, datos), logo);
     const nombre = `Guia_Despacho_${t.corto ? t.corto + '_' : ''}${num}_${datos.centro.replace(/[^\wáéíóúñÁÉÍÓÚÑ-]+/g, '_')}.pdf`;
-    doc.save(nombre);
-    borrarBorrador(); // la guía ya existe: el borrador ya no hace falta
-    aviso($('aviso'), 'info', `Guía N° ${num} descargada. Guardando copia en Google Drive…`);
+    // Primero se guarda en Drive y recién después se descarga: en iPhone la descarga puede sacar al usuario de la app.
+    aviso($('aviso'), 'info', `Guía N° ${num} reservada. Guardando el PDF en Google Drive… no cierres la app.`);
     const base64 = doc.output('datauristring').split(',')[1];
-    const r = await api('guardarPdf', { numero, nombre, base64, taller: tk });
-    aviso($('aviso'), 'ok', `✅ ${t.nombre}: guía N° ${num} creada y guardada en Drive. <a href="${esc(r.url)}" target="_blank" rel="noopener">Ver en Drive</a>`);
+    let r;
+    try { r = await api('guardarPdf', { numero, nombre, base64, taller: tk }); }
+    catch (e) {
+      if (!enCompletar) completarGuia(numero, datos); // la guía ya existe: queda lista para reintentar
+      throw new Error(`La guía N° ${num} quedó registrada, pero su PDF no se pudo guardar en Drive (${e.message}). Toca «Guardar PDF de la guía N° ${num}» para reintentar.`);
+    }
+    if (!enCompletar) borrarBorrador(); // la guía ya existe: el borrador ya no hace falta
+    salirCompletar(false);
     limpiar();
+    aviso($('aviso'), 'ok', `✅ ${t.nombre}: guía N° ${num} guardada en Drive. <a href="${esc(r.url)}" target="_blank" rel="noopener">Ver PDF</a>`);
     cargarHistorial();
+    try { doc.save(nombre); } catch (e) {}
   } catch (e) {
     aviso($('aviso'), 'error', '⚠ ' + esc(e.message));
   } finally { btn.disabled = false; }

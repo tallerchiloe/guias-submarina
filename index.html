@@ -16,7 +16,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-<script src="guia-pdf.js?v=4"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="guia-pdf.js?v=5"></script>
 <style>
   :root {
     --azul: #0b3c5d; --azul-2: #1d6a96; --celeste: #e8f2f8; --fondo: #f3f7fa;
@@ -40,6 +41,19 @@
   input, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; background: #fff; color: var(--texto); }
   input:focus, textarea:focus { outline: 2px solid var(--azul-2); border-color: transparent; }
   textarea { min-height: 70px; resize: vertical; }
+  select { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; background: #fff; color: var(--texto); }
+  .tipos { display: flex; gap: 6px; margin-bottom: 14px; background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 5px; }
+  .tipos button { flex: 1; border: 0; border-radius: 9px; padding: 10px 6px; font: inherit; font-weight: 600; background: transparent; color: var(--suave); cursor: pointer; }
+  .tipos button.activo { background: var(--azul); color: #fff; }
+  .tipos button.activo.entrada { background: #1e7d4f; }
+  .item .desc.es-equipo { border-color: #2e9d62; background: #effaf3; }
+  .item .desc.posible { border-color: #e0a800; background: #fff9e6; }
+  .item .nota { grid-column: 2 / 4; font-size: .76rem; margin-top: -3px; }
+  .item .nota:empty { display: none; }
+  .ayuda-eq { font-size: .8rem; color: var(--suave); margin: -2px 0 8px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+  .b-pend { background: #fff1c7; color: #8a6100; } .b-ok { background: #dcf3e3; color: #1e6b3d; }
+  .b-dif { background: #f9d6d5; color: #9b2c24; } .b-ent { background: #dff3ea; color: #1e7d4f; }
   .items { margin-top: 18px; }
   .item { display: grid; grid-template-columns: 90px 1fr 40px; gap: 8px; margin-bottom: 8px; }
   @media (max-width: 680px) { .item { grid-template-columns: 70px 1fr 36px; } }
@@ -102,23 +116,31 @@
     <h2><span>Nueva guía · <span id="nombreTaller1">Taller Chiloé</span></span> <span class="proximo" id="proximo">N° --</span></h2>
     <form id="form" autocomplete="off">
       <div class="aviso" id="avisoBorrador" style="margin:0 0 14px"></div>
+      <div class="tipos" id="tipos">
+        <button type="button" data-tipo="SALIDA" class="activo">📤 Salida · despacho</button>
+        <button type="button" data-tipo="ENTRADA" class="entrada">📥 Entrada · vuelve al taller</button>
+      </div>
       <div class="grid">
         <div><label for="fecha">Fecha</label><input type="date" id="fecha" required></div>
-        <div><label for="centro">Centro de cultivo</label><input id="centro" list="listaCentros" required placeholder="Ej: Centro Huyar"></div>
+        <div><label for="centro" id="lblCentro">Centro de cultivo (destino)</label><input id="centro" list="listaCentros" required placeholder="Ej: Centro Huyar"></div>
         <div><label for="piloto">Piloto</label><input id="piloto" list="listaPilotos" required placeholder="Nombre del piloto"></div>
+        <div id="campoDestino" style="display:none"><label for="destino">Destino (taller)</label>
+          <select id="destino"><option>TALLER CHILOE</option><option>TALLER PUERTO MONTT</option><option>TALLER PMC</option><option>TALLER ANDRES MUÑOZ</option></select></div>
       </div>
       <datalist id="listaCentros"></datalist>
       <datalist id="listaPilotos"></datalist>
+      <datalist id="listaEquipos"></datalist>
 
       <div class="items">
         <div class="cab-items"><label>Cant.</label><label>Detalle</label><span></span></div>
+        <div class="ayuda-eq">🔎 ROV, controles, sensores, umbilicales, celulares y PC: escribe el código o la serie y <b>elígelo de la lista</b> (queda en verde ✔). Los insumos se escriben normal.</div>
         <div id="items"></div>
         <button type="button" class="btn btn-sec" id="btnItem">+ Agregar línea</button>
       </div>
 
       <div style="margin-top:16px"><label for="obs">Observaciones (opcional)</label><textarea id="obs"></textarea></div>
 
-      <div style="margin-top:16px"><label for="retira">Retira (quién se lleva los insumos o ROV)</label><input id="retira" list="listaRetira" placeholder="Nombre de quien retira"></div>
+      <div style="margin-top:16px"><label for="retira" id="lblRetira">Retira (quién se lleva los insumos o ROV)</label><input id="retira" list="listaRetira" placeholder="Nombre de quien retira"></div>
       <datalist id="listaRetira"></datalist>
 
       <div style="margin-top:16px">
@@ -144,8 +166,8 @@
     <h2><span>Historial · <span id="nombreTaller2">Taller Chiloé</span></span> <button class="btn btn-sec" id="btnRecargar" style="margin-left:auto;padding:6px 12px;font-size:.85rem">Actualizar</button></h2>
     <div class="tabla-wrap">
       <table>
-        <thead><tr><th>N°</th><th>Fecha</th><th>Centro de cultivo</th><th>Piloto</th><th>PDF</th></tr></thead>
-        <tbody id="historial"><tr><td colspan="5">Configura la conexión con ⚙ para ver el historial.</td></tr></tbody>
+        <thead><tr><th>N°</th><th>Fecha</th><th>Centro de cultivo</th><th>Piloto</th><th>Recepción</th><th>PDF</th></tr></thead>
+        <tbody id="historial"><tr><td colspan="6">Configura la conexión con ⚙ para ver el historial.</td></tr></tbody>
       </table>
     </div>
   </section>
@@ -177,7 +199,7 @@ const cfg = {
   get url() { const u = almacen.get('sc_url').trim(); return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) ? u : URL_APPS_SCRIPT_DEFECTO; },
   get clave() { return almacen.get('sc_clave'); }
 };
-const TALLERES = { chiloe: { nombre: 'Taller Chiloé', corto: '' }, pmontt: { nombre: 'Taller Puerto Montt', corto: 'PM' } };
+const TALLERES = { chiloe: { nombre: 'Taller Chiloé', corto: '', ubic: 'TALLER CHILOE' }, pmontt: { nombre: 'Taller Puerto Montt', corto: 'PM', ubic: 'TALLER PUERTO MONTT' } };
 // Cada link es de un área: tallerpmc.github.io = Puerto Montt; tallerchiloe.github.io = Chiloé.
 let taller = /^tallerpmc\./i.test(location.hostname) ? 'pmontt' : 'chiloe';
 function mostrarTaller() {
@@ -230,23 +252,72 @@ function agregarItem(v) {
   const d = document.createElement('div');
   d.className = 'item';
   d.innerHTML = `<input class="cant" inputmode="decimal" placeholder="1" value="${esc(v.cantidad)}">
-    <input class="desc" placeholder="Detalle del material o servicio" value="${esc(v.descripcion)}">
-    <button type="button" title="Quitar">×</button>`;
+    <input class="desc" list="listaEquipos" placeholder="Detalle o código del equipo" value="${esc(v.descripcion)}">
+    <button type="button" title="Quitar">×</button><div class="nota"></div>`;
   d.querySelector('button').onclick = () => { d.remove(); if (!$('items').children.length) agregarItem(); };
+  d.querySelector('.desc').addEventListener('input', () => marcarLinea(d));
   $('items').appendChild(d);
+  marcarLinea(d);
 }
+
+// ---------- Equipos (base de datos del inventario) ----------
+let equiposLista = [], equiposPorEtiqueta = {};
+function etiquetaEquipo(e) { // e = [id, código, tipo, modelo, serie, ubicación]
+  return (e[1] || (e[2] + ' ' + e[3])) + ' · ' + e[3] + (e[4] && e[4] !== 'S/N' && e[4] !== e[1] ? ' · S/N ' + e[4] : '');
+}
+function cargarEquipos(lista) {
+  equiposLista = lista || []; equiposPorEtiqueta = {};
+  $('listaEquipos').innerHTML = equiposLista.map(e => {
+    let et = etiquetaEquipo(e);
+    if (equiposPorEtiqueta[et]) et += ' · ' + e[0];
+    equiposPorEtiqueta[et] = e;
+    return `<option value="${esc(et)}" label="📍 ${esc(e[5])} · ${esc(e[2])}">`;
+  }).join('');
+  document.querySelectorAll('#items .item').forEach(marcarLinea);
+}
+const PARECE_EQUIPO = /\b(dtg|dg3|cg\d|cdtg|cch|cchas|ch\s*-|ch\s*m2|chm2|cham2|chasing|gzmn|gzpn|pivot|vortex|mc\s*-|umbilical|umb\b|sensor|grabber|celular|pc\b)|\b\d{6,}\b/i;
+function marcarLinea(d) {
+  const inp = d.querySelector('.desc'), v = inp.value.trim(), e = equiposPorEtiqueta[v];
+  const posible = !e && equiposLista.length > 0 && PARECE_EQUIPO.test(v);
+  inp.classList.toggle('es-equipo', !!e);
+  inp.classList.toggle('posible', posible);
+  d.dataset.equipo = e ? e[0] : '';
+  d.querySelector('.nota').innerHTML = e
+    ? `<span style="color:#1e6b3d">✔ ${esc(e[2])} de la base · hoy en 📍 ${esc(e[5])}</span>`
+    : (posible ? '<span style="color:#8a6100">⚠ Parece un equipo: elígelo de la lista para que el inventario se actualice bien</span>' : '');
+}
+
+// ---------- Tipo de guía: Salida / Entrada ----------
+let tipoGuia = 'SALIDA';
+function ponerTipo(t, destino) {
+  tipoGuia = t === 'ENTRADA' ? 'ENTRADA' : 'SALIDA';
+  document.querySelectorAll('#tipos button').forEach(b => b.classList.toggle('activo', b.dataset.tipo === tipoGuia));
+  const ent = tipoGuia === 'ENTRADA';
+  $('lblCentro').textContent = ent ? 'Centro de origen (desde dónde vuelve)' : 'Centro de cultivo (destino)';
+  $('lblRetira').textContent = ent ? 'Entrega (quién trae los equipos al taller)' : 'Retira (quién se lleva los insumos o ROV)';
+  $('campoDestino').style.display = ent ? '' : 'none';
+  $('destino').value = destino || TALLERES[taller].ubic;
+}
+document.querySelectorAll('#tipos button').forEach(b => b.onclick = () => { ponerTipo(b.dataset.tipo); guardarBorrador(); });
+$('destino').addEventListener('change', guardarBorrador);
+function urlRecepcion(tk, numero, token) {
+  return new URL('recepcion.html', location.href).href.split('?')[0] + '?t=' + tk + '&n=' + numero + '&k=' + token;
+}
+const tokensCreados = {};
 function leerItems() {
   return [...document.querySelectorAll('#items .item')].map(d => ({
     cantidad: d.querySelector('.cant').value.trim(),
-    descripcion: d.querySelector('.desc').value.trim()
+    descripcion: d.querySelector('.desc').value.trim(),
+    equipoId: d.dataset.equipo || ''
   })).filter(i => i.cantidad || i.descripcion);
 }
 function leerDatos() {
   return { fecha: $('fecha').value, centro: $('centro').value.trim(), piloto: $('piloto').value.trim(),
-           items: leerItems(), observaciones: $('obs').value.trim(), retira: $('retira').value.trim() };
+           items: leerItems(), observaciones: $('obs').value.trim(), retira: $('retira').value.trim(),
+           tipo: tipoGuia, destino: tipoGuia === 'ENTRADA' ? $('destino').value : '' };
 }
 function hoy() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
-function limpiar() { $('centro').value = ''; $('piloto').value = ''; $('obs').value = ''; $('retira').value = ''; $('items').innerHTML = ''; agregarItem(); $('fecha').value = hoy(); restaurando = true; fotos = []; dibujarFotos(); restaurando = false; $('estadoBorrador').textContent = ''; $('avisoBorrador').className = 'aviso'; }
+function limpiar() { ponerTipo('SALIDA'); $('centro').value = ''; $('piloto').value = ''; $('obs').value = ''; $('retira').value = ''; $('items').innerHTML = ''; agregarItem(); $('fecha').value = hoy(); restaurando = true; fotos = []; dibujarFotos(); restaurando = false; $('estadoBorrador').textContent = ''; $('avisoBorrador').className = 'aviso'; }
 
 // ---------- Fotos (se comprimen en el teléfono antes de usarlas) ----------
 const MAX_FOTOS = 8, LADO_MAX = 1280, PESO_OBJETIVO = 220 * 1024;
@@ -320,6 +391,7 @@ function leerBorrador() { try { return JSON.parse(localStorage.getItem(CLAVE_BOR
 function restaurarBorrador(b) {
   restaurando = true;
   const d = b.d || {};
+  ponerTipo(d.tipo, d.destino);
   $('fecha').value = d.fecha || hoy();
   $('centro').value = d.centro || ''; $('piloto').value = d.piloto || '';
   $('obs').value = d.observaciones || ''; $('retira').value = d.retira || '';
@@ -345,7 +417,7 @@ async function cargarHistorial() {
   const tb = $('historial');
   if (!conectado()) return;
   const pedido = taller;
-  tb.innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
+  tb.innerHTML = '<tr><td colspan="6">Cargando…</td></tr>';
   try {
     const j = await api('listar');
     if (pedido !== taller) return; // cambiaron de taller mientras cargaba
@@ -355,14 +427,18 @@ async function cargarHistorial() {
     const ultimo = j.guias.length ? Math.max(...j.guias.map(g => Number(g.numero) || 0)) : 0;
     $('proximo').textContent = 'Próxima: N° ' + GuiaPDF.formatoNumero(ultimo + 1);
     ultimasGuias = j.guias;
+    if (j.equipos) cargarEquipos(j.equipos);
     tb.innerHTML = j.guias.length ? j.guias.map(g => `<tr>
         <td><strong>${esc(GuiaPDF.formatoNumero(g.numero))}</strong></td><td>${esc(g.fecha)}</td>
-        <td>${esc(g.centro)}</td><td>${esc(g.piloto)}</td>
+        <td>${g.tipo === 'ENTRADA' ? '<span class="badge b-ent">📥 Entrada</span> ' + esc(g.centro) + ' → ' + esc(g.destino) : esc(g.centro)}</td><td>${esc(g.piloto)}</td>
+        <td>${!g.token ? '—' : g.recepcion === 'COMPLETA' ? `<span class="badge b-ok" title="${esc(g.recibidoPor)} · ${esc(g.fechaRecepcion)}">✅ Recibida</span>`
+             : g.recepcion === 'CON DIFERENCIAS' ? `<span class="badge b-dif" title="${esc(g.recibidoPor)} · ${esc(g.fechaRecepcion)}">⚠️ Con diferencias</span>`
+             : '<span class="badge b-pend">⏳ Pendiente</span>'}</td>
         <td>${g.pdf ? `<a href="${esc(g.pdf)}" target="_blank" rel="noopener">Abrir</a>`
              : `<button type="button" class="btn btn-sec" style="padding:5px 10px;font-size:.85rem" data-completar="${esc(g.numero)}">Subir PDF</button>`}</td></tr>`).join('')
-      : '<tr><td colspan="5">Aún no hay guías. ¡Crea la primera!</td></tr>';
+      : '<tr><td colspan="6">Aún no hay guías. ¡Crea la primera!</td></tr>';
   } catch (e) {
-    tb.innerHTML = `<tr><td colspan="5" style="color:var(--error)">${esc(e.message)}</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="6" style="color:var(--error)">${esc(e.message)}</td></tr>`;
   }
 }
 
@@ -371,6 +447,7 @@ let ultimasGuias = [], completar = null;
 function completarGuia(numero, datos) {
   completar = Number(numero);
   restaurando = true;
+  ponerTipo(datos.tipo, datos.destino);
   $('fecha').value = datos.fecha || hoy();
   $('centro').value = datos.centro || ''; $('piloto').value = datos.piloto || '';
   $('obs').value = datos.observaciones || ''; $('retira').value = datos.retira || '';
@@ -406,7 +483,7 @@ $('historial').addEventListener('click', e => {
   if (!g) return;
   fotos = [];
   completarGuia(g.numero, { fecha: g.fechaIso || '', centro: g.centro, piloto: g.piloto, observaciones: g.observaciones || '',
-                            retira: g.retira || '', items: detalleAItems(g.detalle) });
+                            retira: g.retira || '', items: detalleAItems(g.detalle), tipo: g.tipo, destino: g.destino });
 });
 
 // ---------- Generar ----------
@@ -417,16 +494,25 @@ $('form').addEventListener('submit', async ev => {
   const btn = $('btnGenerar'); btn.disabled = true;
   const tk = taller, t = TALLERES[tk];
   const enCompletar = completar;
-  if (!enCompletar && !confirm(`¿Crear la guía para ${t.nombre}?`)) { btn.disabled = false; return; }
+  const ids = datos.items.map(i => i.equipoId).filter(Boolean);
+  if (new Set(ids).size !== ids.length) { aviso($('aviso'), 'error', '⚠ Hay un equipo repetido en el detalle.'); btn.disabled = false; return; }
+  const posibles = document.querySelectorAll('#items .desc.posible').length;
+  if (!enCompletar && posibles && !confirm(`${posibles} línea(s) parecen equipos pero no se eligieron de la lista (en amarillo). El inventario podría no actualizarse. ¿Crear la guía igual?`)) { btn.disabled = false; return; }
+  const tipoTxt = datos.tipo === 'ENTRADA' ? 'guía de ENTRADA (' + datos.centro + ' → ' + datos.destino + ')' : 'guía de despacho';
+  if (!enCompletar && !confirm(`¿Crear la ${tipoTxt} para ${t.nombre}?`)) { btn.disabled = false; return; }
   try {
     let numero = enCompletar;
     if (!enCompletar) {
       aviso($('aviso'), 'info', `Reservando número correlativo de ${t.nombre}…`);
-      numero = (await api('crear', { datos, taller: tk })).numero;
+      const res = await api('crear', { datos, taller: tk });
+      numero = res.numero;
+      tokensCreados[numero] = res.token;
     }
+    const token = tokensCreados[numero] || (ultimasGuias.find(g => Number(g.numero) === Number(numero)) || {}).token || '';
+    const qr = token ? urlRecepcion(tk, numero, token) : '';
     const num = GuiaPDF.formatoNumero(numero);
-    const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero, fotos, taller: t.nombre }, datos), logo);
-    const nombre = `Guia_Despacho_${t.corto ? t.corto + '_' : ''}${num}_${datos.centro.replace(/[^\wáéíóúñÁÉÍÓÚÑ-]+/g, '_')}.pdf`;
+    const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero, fotos, taller: t.nombre, qr }, datos), logo);
+    const nombre = `Guia_${datos.tipo === 'ENTRADA' ? 'Entrada' : 'Despacho'}_${t.corto ? t.corto + '_' : ''}${num}_${datos.centro.replace(/[^\wáéíóúñÁÉÍÓÚÑ-]+/g, '_')}.pdf`;
     // Primero se guarda en Drive y recién después se descarga: en iPhone la descarga puede sacar al usuario de la app.
     aviso($('aviso'), 'info', `Guía N° ${num} reservada. Guardando el PDF en Google Drive… no cierres la app.`);
     const base64 = doc.output('datauristring').split(',')[1];
@@ -439,7 +525,7 @@ $('form').addEventListener('submit', async ev => {
     if (!enCompletar) borrarBorrador(); // la guía ya existe: el borrador ya no hace falta
     salirCompletar(false);
     limpiar();
-    aviso($('aviso'), 'ok', `✅ ${t.nombre}: guía N° ${num} guardada en Drive. <a href="${esc(r.url)}" target="_blank" rel="noopener">Ver PDF</a>`);
+    aviso($('aviso'), 'ok', `✅ ${t.nombre}: guía N° ${num} guardada en Drive. <a href="${esc(r.url)}" target="_blank" rel="noopener">Ver PDF</a>${qr ? ' · Quien la reciba debe escanear el QR del PDF para confirmar la llegada.' : ''}`);
     cargarHistorial();
     try { doc.save(nombre); } catch (e) {}
   } catch (e) {

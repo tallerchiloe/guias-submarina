@@ -35,7 +35,7 @@
     const altoEnc = 28;
     if (logo && logo.dataUrl) {
       const p = doc.getImageProperties(logo.dataUrl);
-      const esc = Math.min(112 / p.width, altoEnc / p.height);
+      const esc = Math.min((datos.qr ? 86 : 112) / p.width, altoEnc / p.height);
       const w = p.width * esc, h = p.height * esc;
       doc.addImage(logo.dataUrl, p.fileType || 'PNG', M, M + (altoEnc - h) / 2, w, h);
     } else {
@@ -54,7 +54,7 @@
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
-    doc.text('GUÍA DE DESPACHO', bx + bw / 2, by + 5.6, { align: 'center' });
+    doc.text(datos.tipo === 'ENTRADA' ? 'GUÍA DE ENTRADA' : 'GUÍA DE DESPACHO', bx + bw / 2, by + 5.6, { align: 'center' });
     doc.setTextColor(...AZUL);
     doc.setFontSize(21);
     doc.text('N° ' + numero, bx + bw / 2, by + 18.5, { align: 'center' });
@@ -63,6 +63,22 @@
     doc.setTextColor(...GRIS);
     if (datos.taller) { doc.setFont('helvetica', 'bold'); doc.setTextColor(...AZUL); }
     doc.text(datos.taller ? String(datos.taller).toUpperCase() : 'Documento de uso interno', bx + bw / 2, by + 24.8, { align: 'center' });
+
+    // ---------- Código QR de recepción ----------
+    if (datos.qr && global.qrcode) {
+      const q = global.qrcode(0, 'M');
+      q.addData(String(datos.qr));
+      q.make();
+      const nm = q.getModuleCount(), lado = 27, cel = lado / nm, qx = bx - 5 - lado, qy = M;
+      doc.setFillColor(0, 0, 0);
+      for (let r = 0; r < nm; r++) for (let c = 0; c < nm; c++) {
+        if (q.isDark(r, c)) doc.rect(qx + c * cel, qy + r * cel, cel + 0.03, cel + 0.03, 'F');
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.5);
+      doc.setTextColor(...AZUL);
+      doc.text('ESCANEAR AL RECIBIR', qx + lado / 2, qy + lado + 2.6, { align: 'center' });
+    }
 
     let y = M + altoEnc + 5;
     doc.setDrawColor(...AZUL);
@@ -77,7 +93,12 @@
       margin: { left: M, right: M },
       styles: { font: 'helvetica', fontSize: 10.5, cellPadding: 2.8, lineColor: BORDE, lineWidth: 0.2, textColor: [30, 30, 30] },
       columnStyles: { 0: { cellWidth: 48, fontStyle: 'bold', fillColor: CELESTE, textColor: AZUL } },
-      body: [
+      body: datos.tipo === 'ENTRADA' ? [
+        ['Fecha', formatoFecha(datos.fecha)],
+        ['Centro de origen', datos.centro || ''],
+        ['Destino', datos.destino || ''],
+        ['Piloto', datos.piloto || '']
+      ] : [
         ['Fecha', formatoFecha(datos.fecha)],
         ['Centro de cultivo', datos.centro || ''],
         ['Piloto', datos.piloto || '']
@@ -89,7 +110,7 @@
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(...AZUL);
-    doc.text('DETALLE DEL DESPACHO', M, y);
+    doc.text(datos.tipo === 'ENTRADA' ? 'DETALLE DE LA ENTRADA' : 'DETALLE DEL DESPACHO', M, y);
     y += 2.5;
 
     const filas = (datos.items || [])
@@ -165,14 +186,25 @@
       doc.text('Firma', x + anchoF / 2, lf + 4.5, { align: 'center' });
     }
 
-    cajaFirma(M, 'ENTREGA', [
-      { etiqueta: 'Nombre:' },
-      { etiqueta: 'RUT:' }
-    ]);
-    cajaFirma(M + anchoF + 10, 'RETIRA (INSUMOS / ROV)', [
-      { etiqueta: 'Nombre:', valor: datos.retira || '' },
-      { etiqueta: 'RUT:' }
-    ]);
+    if (datos.tipo === 'ENTRADA') {
+      cajaFirma(M, 'ENTREGA (DESDE CENTRO)', [
+        { etiqueta: 'Nombre:', valor: datos.retira || '' },
+        { etiqueta: 'RUT:' }
+      ]);
+      cajaFirma(M + anchoF + 10, 'RECIBE (TALLER)', [
+        { etiqueta: 'Nombre:' },
+        { etiqueta: 'RUT:' }
+      ]);
+    } else {
+      cajaFirma(M, 'ENTREGA', [
+        { etiqueta: 'Nombre:' },
+        { etiqueta: 'RUT:' }
+      ]);
+      cajaFirma(M + anchoF + 10, 'RETIRA (INSUMOS / ROV)', [
+        { etiqueta: 'Nombre:', valor: datos.retira || '' },
+        { etiqueta: 'RUT:' }
+      ]);
+    }
 
     // ---------- Registro fotográfico (opcional) ----------
     const fotos = (datos.fotos || []).filter(f => f && f.dataUrl);
@@ -213,7 +245,7 @@
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(...GRIS);
-      doc.text('Submarina Chiloé · ' + (datos.taller ? datos.taller + ' · ' : '') + 'Guía de Despacho N° ' + numero +
+      doc.text('Submarina Chiloé · ' + (datos.taller ? datos.taller + ' · ' : '') + (datos.tipo === 'ENTRADA' ? 'Guía de Entrada N° ' : 'Guía de Despacho N° ') + numero +
                ' · Documento de control interno, sin validez tributaria', W / 2, H - 8, { align: 'center' });
     }
     return doc;

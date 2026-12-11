@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Recepción de guía · Submarina Chiloé</title>
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0b3c5d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --azul: #0b3c5d; --azul-2: #1d6a96; --celeste: #e8f2f8; --fondo: #f3f7fa; --borde: #d5e0e8;
+          --texto: #1f2d3a; --suave: #5b6b78; --ok: #1e7d4f; --error: #c0392b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+  header { background: var(--azul); color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 14px; }
+  header img { height: 40px; background: #fff; border-radius: 8px; padding: 4px 8px; }
+  header h1 { font-size: 1.1rem; margin: 0; font-weight: 700; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+  .tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  h2 { margin: 0 0 10px; font-size: 1.15rem; color: var(--azul); }
+  .datos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; font-size: .92rem; }
+  .datos b { display: block; font-size: .72rem; color: var(--suave); text-transform: uppercase; letter-spacing: .3px; font-weight: 600; }
+  .estado { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: .8rem; font-weight: 700; }
+  .e-pend { background: #fff1c7; color: #8a6100; } .e-ok { background: #dcf3e3; color: #1e6b3d; } .e-dif { background: #f9d6d5; color: #9b2c24; }
+  .item { border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; transition: background .15s; }
+  .item.ok { background: #effaf3; border-color: #9fd6b4; }
+  .item label { display: flex; gap: 12px; align-items: center; cursor: pointer; font-size: .98rem; }
+  .item input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--ok); flex: none; }
+  .item .tag { font-size: .7rem; background: var(--celeste); color: var(--azul); border-radius: 8px; padding: 1px 7px; margin-left: 6px; font-weight: 600; }
+  .item .que { margin-top: 8px; display: block; }
+  .item.ok .que { display: none; }
+  input[type=text], textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--borde); border-radius: 9px; font: inherit; }
+  textarea { min-height: 70px; }
+  label.campo { display: block; font-size: .85rem; font-weight: 600; color: var(--suave); margin: 12px 0 5px; }
+  .btn { border: 0; border-radius: 10px; padding: 13px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+  .btn-pri { background: var(--azul); color: #fff; width: 100%; font-size: 1.02rem; margin-top: 16px; }
+  .btn-sec { background: var(--celeste); color: var(--azul); }
+  .btn:disabled { opacity: .6; }
+  .aviso { display: none; padding: 12px 14px; border-radius: 10px; margin-top: 12px; font-size: .95rem; }
+  .aviso.error { display: block; background: #fdecea; color: var(--error); }
+  .aviso.info { display: block; background: var(--celeste); color: var(--azul); }
+  .aviso.ok { display: block; background: #dcf3e3; color: #1e6b3d; }
+  .resumen { font-size: .9rem; color: var(--suave); margin: 6px 0 12px; }
+  @media (max-width: 520px) { .datos { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><img src="logo.png" alt="Submarina Chiloé"><h1>Recepción de guía</h1></header>
+<main>
+  <div class="tarjeta" id="cargando">Cargando la guía…</div>
+  <div id="contenido" style="display:none">
+    <div class="tarjeta">
+      <h2 id="titulo"></h2>
+      <div id="estado" style="margin-bottom:12px"></div>
+      <div class="datos" id="datos"></div>
+    </div>
+    <div class="tarjeta">
+      <h2>¿Qué llegó?</h2>
+      <div class="resumen">Marca ✓ cada cosa que recibiste. Si algo no llegó o llegó con problemas, déjalo sin marcar y escribe qué pasó.</div>
+      <button type="button" class="btn btn-sec" id="todo">✓ Marcar todo como recibido</button>
+      <div id="items" style="margin-top:12px"></div>
+    </div>
+    <div class="tarjeta">
+      <h2>Quién recibe</h2>
+      <label class="campo" for="nombre">Nombre</label><input type="text" id="nombre" autocomplete="name" placeholder="Nombre y apellido">
+      <label class="campo" for="rut">RUT</label><input type="text" id="rut" inputmode="text" placeholder="12.345.678-9">
+      <label class="campo" for="obs">Observación (opcional)</label><textarea id="obs" placeholder="Estado en que llegó, comentarios…"></textarea>
+      <button type="button" class="btn btn-pri" id="enviar">Confirmar recepción</button>
+      <div class="aviso" id="aviso"></div>
+    </div>
+  </div>
+</main>
+<script>
+const URL_APPS_SCRIPT_DEFECTO = 'https://script.google.com/macros/s/AKfycbw2N3DaPIH2NLh9WSZHJMZAjn7TiSxSdJ3AS0sXQ-QZIGTA9cPJO1uA10ok-azXzeZwPg/exec';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const q = new URLSearchParams(location.search);
+const P = { taller: q.get('t') || 'chiloe', numero: q.get('n'), token: q.get('k') };
+function urlApi() {
+  let u = ''; try { u = (localStorage.getItem('sc_url') || '').trim(); } catch (e) {}
+  return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) ? u : URL_APPS_SCRIPT_DEFECTO;
+}
+async function api(accion, extra) {
+  const r = await fetch(urlApi(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ accion, taller: P.taller, numero: P.numero, token: P.token }, extra || {})) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Error desconocido');
+  return j;
+}
+function aviso(tipo, html) { $('aviso').className = 'aviso ' + tipo; $('aviso').innerHTML = html; }
+function formatoRut(v) {
+  const l = v.replace(/[^0-9kK]/g, '').toUpperCase();
+  if (l.length < 2) return l;
+  const cuerpo = l.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return cuerpo + '-' + l.slice(-1);
+}
+function rutValido(v) {
+  const l = v.replace(/[^0-9kK]/g, '').toUpperCase();
+  if (l.length < 2) return false;
+  let s = 0, m = 2;
+  for (let i = l.length - 2; i >= 0; i--) { s += Number(l[i]) * m; m = m === 7 ? 2 : m + 1; }
+  const dv = 11 - (s % 11), esperado = dv === 11 ? '0' : dv === 10 ? 'K' : String(dv);
+  return esperado === l.slice(-1);
+}
+$('rut').addEventListener('blur', () => { $('rut').value = formatoRut($('rut').value); });
+try { $('nombre').value = localStorage.getItem('sc_recibe_nombre') || ''; $('rut').value = localStorage.getItem('sc_recibe_rut') || ''; } catch (e) {}
+
+let guia = null;
+function pintar(g, rec) {
+  const ent = g.tipo === 'ENTRADA';
+  const num = String(g.numero).padStart(2, '0');
+  $('titulo').textContent = (ent ? 'Guía de entrada ' : 'Guía de despacho ') + (P.taller === 'pmontt' ? 'PM-' + num : 'N° ' + num) + ' · ' + g.taller;
+  $('datos').innerHTML = [
+    ['Fecha', g.fecha], [ent ? 'Desde' : 'Centro de destino', g.centro], [ent ? 'Hacia' : 'Piloto', ent ? g.destino : g.piloto],
+    [ent ? 'Entrega' : 'Retira', g.retira || '—'], g.observaciones ? ['Observaciones', g.observaciones] : null
+  ].filter(Boolean).map(x => `<div><b>${esc(x[0])}</b>${esc(x[1])}</div>`).join('');
+  const est = g.estado || 'PENDIENTE';
+  $('estado').innerHTML = est === 'COMPLETA' ? `<span class="estado e-ok">✅ Recibida completa</span> <small>${esc(g.recibidoPor)} · ${esc(g.fechaRecepcion)}</small>`
+    : est === 'CON DIFERENCIAS' ? `<span class="estado e-dif">⚠️ Recibida con diferencias</span> <small>${esc(g.recibidoPor)} · ${esc(g.fechaRecepcion)}</small>`
+    : '<span class="estado e-pend">⏳ Pendiente de recepción</span>';
+  if (est !== 'PENDIENTE') $('enviar').textContent = 'Volver a registrar la recepción';
+  $('items').innerHTML = g.items.length ? g.items.map(it => `
+    <div class="item" data-linea="${it.linea}">
+      <label><input type="checkbox"><span>${esc(it.texto)}${it.equipoId ? '<span class="tag">EQUIPO</span>' : ''}</span></label>
+      <input type="text" class="que" placeholder="¿Qué pasó? (no llegó, llegó dañado, faltan unidades…)">
+    </div>`).join('') : '<div class="resumen">Esta guía no tiene líneas de detalle.</div>';
+  document.querySelectorAll('.item input[type=checkbox]').forEach(c => c.onchange = () => c.closest('.item').classList.toggle('ok', c.checked));
+}
+$('todo').onclick = () => document.querySelectorAll('.item input[type=checkbox]').forEach(c => { c.checked = true; c.closest('.item').classList.add('ok'); });
+$('enviar').onclick = async () => {
+  const nombre = $('nombre').value.trim(), rut = formatoRut($('rut').value);
+  if (!nombre) return aviso('error', 'Escribe el nombre de quien recibe.');
+  if (!rutValido(rut)) return aviso('error', 'El RUT no es válido. Revísalo (ej: 12.345.678-9).');
+  const items = [...document.querySelectorAll('.item')].map(d => ({
+    linea: Number(d.dataset.linea), ok: d.querySelector('input[type=checkbox]').checked, obs: d.querySelector('.que').value.trim() }));
+  const faltan = items.filter(i => !i.ok).length;
+  if (faltan && !confirm(`${faltan} ítem(s) quedan SIN marcar (no recibidos). ¿Confirmar así?`)) return;
+  $('enviar').disabled = true; aviso('info', 'Guardando la recepción…');
+  try {
+    const r = await api('recibir', { recepcion: { nombre, rut, items, observacion: $('obs').value.trim() } });
+    try { localStorage.setItem('sc_recibe_nombre', nombre); localStorage.setItem('sc_recibe_rut', rut); } catch (e) {}
+    aviso('ok', r.estado === 'COMPLETA' ? '✅ Recepción registrada: llegó todo. ¡Gracias!' : `⚠️ Recepción registrada con ${r.faltan} ítem(s) con problema. El taller ya quedó avisado.`);
+    const v = await api('verGuia'); pintar(v.guia, v.recepcion);
+  } catch (e) { aviso('error', '⚠ ' + esc(e.message)); }
+  finally { $('enviar').disabled = false; }
+};
+(async function () {
+  if (!P.numero || !P.token) { $('cargando').innerHTML = '⚠ Este enlace está incompleto. Escanea nuevamente el código QR de la guía.'; return; }
+  try {
+    const j = await api('verGuia');
+    guia = j.guia;
+    pintar(j.guia, j.recepcion);
+    $('cargando').style.display = 'none'; $('contenido').style.display = '';
+  } catch (e) { $('cargando').innerHTML = '⚠ ' + esc(e.message); }
+})();
+</script>
+</body>
+</html>

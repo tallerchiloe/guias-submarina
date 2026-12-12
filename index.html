@@ -75,8 +75,12 @@
   .eq-campos { display: flex; gap: 6px; align-items: flex-start; min-width: 0; }
   .eq-campos .sel-modelo { flex: 0 0 120px; width: 120px; }
   .eq-campos .buscador { flex: 1; min-width: 0; }
+  .chk-arr { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; margin: 0; padding: 0 9px; height: 42px; border: 1px solid var(--borde); border-radius: 8px; background: #fff; font-size: .8rem; font-weight: 600; color: var(--suave); cursor: pointer; user-select: none; }
+  .chk-arr input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #7b4fa3; }
+  .chk-arr.on { background: #efe3fa; border-color: #b48fd6; color: #5d3a80; }
+  .tag-arr { display: inline-block; font-size: .68rem; font-weight: 700; color: #5d3a80; background: #efe3fa; border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
   .sel-modelo.invalido { border-color: var(--error); background: #fdf0ef; }
-  @media (max-width: 680px) { .eq-campos { flex-wrap: wrap; } .eq-campos .sel-modelo { flex: 1 1 100%; width: 100%; } }
+  @media (max-width: 680px) { .eq-campos { flex-wrap: wrap; } .eq-campos .sel-modelo { flex: 1 1 0; width: auto; min-width: 0; } .eq-campos .buscador { flex: 1 1 100%; } }
   .kit-eq + .kit-eq { border-top: 1px dashed var(--borde); padding-top: 10px; margin-top: 6px; }
   .kit-cab { display: flex; align-items: center; justify-content: space-between; font-weight: 700; color: var(--azul); font-size: .86rem; margin-bottom: 6px; }
   .kit-cab button { border: 0; background: none; color: var(--error); font: inherit; font-size: .8rem; cursor: pointer; }
@@ -372,10 +376,12 @@ function etiquetaEquipo(e) { // e = [id, código, tipo, modelo, serie, ubicació
   return (e[1] || (e[2] + ' ' + e[3])) + ' · ' + e[3] + (e[4] && e[4] !== 'S/N' && e[4] !== e[1] ? ' · S/N ' + e[4] : '');
 }
 const CON_MODELO = ['ROV', 'CONTROLADOR'];
-const MODELOS = ['DTG2', 'DTG3', 'CHASING M2', 'CHASING M2S', 'CHASING M2 PRO', 'CHASING PRO MAX', 'PIVOT', 'MARINE CONNECTION', 'ARRIENDO', 'OTRO'];
+const MODELOS = ['DTG2', 'DTG3', 'CHASING M2', 'CHASING M2S', 'CHASING M2 PRO', 'CHASING PRO MAX', 'PIVOT', 'MARINE CONNECTION', 'OTRO'];
 // Código sin la abreviatura del modelo: DTG2-2218 → 2218, CH-P0012 → P0012, CG3-1341 → 1341
 function nucleo(e) { const c = String(e[1] || '').trim(); const m = c.match(/^[A-Z]+\d?\s*-\s*(.+)$/i); return m ? m[1].trim() : (c || String(e[4] || '')); }
-function codigoCorto(e) { return CON_MODELO.includes(e[2]) ? nucleo(e) : (e[1] || (e[3] + ' ' + e[4])); }
+function sinArr(t) { return String(t || '').replace(/\bARRIENDO\b/ig, '').replace(/\s+/g, ' ').trim(); }
+function codigoCorto(e) { return sinArr(CON_MODELO.includes(e[2]) ? nucleo(e) : (e[1] || (e[3] + ' ' + e[4]))) || 'S/N'; }
+function serieVisible(e) { const s = String(e[4] || ''); return s && s !== 'S/N' && !/ARRIEND/i.test(s) && norm(s) !== norm(codigoCorto(e)) && !norm(codigoCorto(e)).includes(norm(s)) ? s : ''; }
 let filasEq = [];
 function idsElegidos(excepto) { return filasEq.filter(f => f !== excepto && f.b.get() && !f.b.get().nuevo).map(f => f.b.get()[0]); }
 function buscarEquipos(q, tipo, fila) {
@@ -394,7 +400,7 @@ function buscarEquipos(q, tipo, fila) {
   out.sort((a, b) => a[0] - b[0] || codigoCorto(a[1]).localeCompare(codigoCorto(b[1])));
   const r = out.slice(0, 60).map(([, e]) => ({
     dato: e, valor: codigoCorto(e),
-    html: `<b>${resaltar(codigoCorto(e), q)}</b><small>${e[4] && norm(e[4]) !== norm(codigoCorto(e)) ? 'S/N ' + resaltar(e[4], q) + ' · ' : ''}📍 ${esc(e[5])}</small>`
+    html: `<b>${resaltar(codigoCorto(e), q)}</b>${e[6] === '1' ? ' <span class="tag-arr">ARRIENDO</span>' : ''}<small>${serieVisible(e) ? 'S/N ' + resaltar(serieVisible(e), q) + ' · ' : ''}📍 ${esc(e[5])}</small>`
   }));
   const nuevo = String(q || '').trim().toUpperCase().replace(/\s+/g, ' ');
   if (nq.length >= 3 && !r.some(x => norm(x.valor) === nq))
@@ -426,26 +432,31 @@ function agregarFilaEq(tipo, fijo, cont) {
   d.innerHTML = (fijo ? `<div class="tipo-eq">${NOMBRE_TIPO[tipo]}</div>`
     : `<select class="sel-tipo" title="Tipo de equipo">${Object.keys(NOMBRE_TIPO).map(k => `<option value="${k}"${k === tipo ? ' selected' : ''}>${NOMBRE_TIPO[k]}</option>`).join('')}</select>`) +
     `<div class="eq-campos"><select class="sel-modelo" title="Modelo"><option value="">Modelo…</option>${MODELOS.map(m => `<option>${m}</option>`).join('')}</select>` +
-    `<input placeholder="Código (últimos dígitos)"></div><button type="button" title="${fijo ? 'Borrar' : 'Quitar'}">×</button>`;
+    `<label class="chk-arr" title="Marcar si el equipo es de arriendo"><input type="checkbox"> Arriendo</label>` +
+    `<input class="cod-eq" placeholder="Código (últimos dígitos)"></div><button type="button" title="${fijo ? 'Borrar' : 'Quitar'}">×</button>`;
   const fila = { tipo, fijo, d };
   const selMod = d.querySelector('.sel-modelo');
   fila.modelo = () => CON_MODELO.includes(fila.tipo) ? selMod.value : '';
   const verModelo = () => { selMod.style.display = CON_MODELO.includes(fila.tipo) ? '' : 'none'; };
-  fila.b = crearBuscador(d.querySelector('.eq-campos input'), {
+  const chk = d.querySelector('.chk-arr input');
+  fila.arriendo = () => chk.checked;
+  fila.ponerArriendo = v => { chk.checked = !!v; d.querySelector('.chk-arr').classList.toggle('on', !!v); };
+  chk.onchange = () => { fila.ponerArriendo(chk.checked); guardarBorrador(); };
+  fila.b = crearBuscador(d.querySelector('.eq-campos input.cod-eq'), {
     buscar: q => buscarEquipos(q, fila.tipo, fila),
     exacto: q => { const r = buscarEquipos(q, fila.tipo, fila).filter(x => !x.nuevo); return norm(q).length >= 3 && r.length === 1 ? r[0] : null; },
     vacio: q => equiposLista.length ? 'Escribe el código…' : 'Cargando la base de equipos…',
     valor: e => e.nuevo ? e.codigo : codigoCorto(e),
     nota: e => e.nuevo ? '<span class="nuevo">🆕 Código nuevo: se agregará a la planilla de equipos</span>'
-      : `<span class="ok">✔ En la base${e[4] && norm(e[4]) !== norm(codigoCorto(e)) ? ' · S/N ' + esc(e[4]) : ''} · hoy en 📍 ${esc(e[5])}</span>`,
+      : `<span class="ok">✔ En la base${e[6] === '1' ? ' · ARRIENDO' : ''}${serieVisible(e) ? ' · S/N ' + esc(serieVisible(e)) : ''} · hoy en 📍 ${esc(e[5])}</span>`,
     error: 'Elige el código de la lista o toca «➕ Agregar»',
-    alCambiar: () => guardarBorrador()
+    alCambiar: e => { if (e && !e.nuevo) fila.ponerArriendo(e[6] === '1'); guardarBorrador(); }
   });
   selMod.onchange = () => { selMod.classList.remove('invalido'); guardarBorrador(); };
   const selTipo = d.querySelector('.sel-tipo');
-  if (selTipo) selTipo.onchange = () => { fila.tipo = selTipo.value; fila.b.set(null); selMod.value = ''; verModelo(); guardarBorrador(); };
+  if (selTipo) selTipo.onchange = () => { fila.tipo = selTipo.value; fila.b.set(null); selMod.value = ''; fila.ponerArriendo(false); verModelo(); guardarBorrador(); };
   d.querySelector('button').onclick = () => {
-    if (fijo) { fila.b.set(null); selMod.value = ''; } else { d.remove(); filasEq = filasEq.filter(f => f !== fila); }
+    if (fijo) { fila.b.set(null); selMod.value = ''; fila.ponerArriendo(false); } else { d.remove(); filasEq = filasEq.filter(f => f !== fila); }
     guardarBorrador();
   };
   fila.ponerModelo = m => { selMod.value = MODELOS.includes(m) ? m : ''; };
@@ -463,16 +474,17 @@ function leerEquiposSel() {
   return filasEq.filter(f => f.b.get()).sort((a, b) => (a.kit || 99) - (b.kit || 99)).map(f => {
     const e = f.b.get();
     const x = e.nuevo ? { tipo: f.tipo, nuevo: true, codigo: e.codigo, modelo: f.modelo() } : { tipo: f.tipo, id: e[0], modelo: f.modelo() };
-    x.kit = f.kit || 0;
+    x.kit = f.kit || 0; x.arriendo = f.arriendo();
     return x;
   });
 }
 function itemDeEquipo(x, numerar) {
   const e = x.nuevo ? null : equiposPorId[x.id];
   const cod = x.nuevo ? x.codigo : (e ? codigoCorto(e) : x.id);
-  const sn = e && e[4] && !norm(cod).includes(norm(e[4])) ? ' · S/N ' + e[4] : '';
-  const it = { cantidad: '1', descripcion: (NOMBRE_TIPO[x.tipo] || x.tipo) + (numerar && x.kit ? ' ' + x.kit : '') + ': ' + (x.modelo ? x.modelo + ' ' : '') + cod + sn, modelo: x.modelo || '' };
-  if (x.nuevo) it.equipoNuevo = { tipo: x.tipo, codigo: x.codigo, modelo: x.modelo || '' }; else it.equipoId = x.id;
+  const sn = e && serieVisible(e) ? ' · S/N ' + serieVisible(e) : '';
+  const it = { cantidad: '1', descripcion: (NOMBRE_TIPO[x.tipo] || x.tipo) + (numerar && x.kit ? ' ' + x.kit : '') + ': ' + (x.arriendo ? 'ARRIENDO ' : '') + (x.modelo ? x.modelo + ' ' : '') + cod + sn,
+               modelo: x.modelo || '', arriendo: !!x.arriendo };
+  if (x.nuevo) it.equipoNuevo = { tipo: x.tipo, codigo: x.codigo, modelo: x.modelo || '', arriendo: !!x.arriendo }; else it.equipoId = x.id;
   return it;
 }
 function ponerEquiposSel(sel) {
@@ -490,6 +502,7 @@ function ponerEquiposSel(sel) {
     if (!f) f = agregarFilaEq(tipo, false);
     f.b.set(x.nuevo ? { nuevo: true, codigo: x.codigo, tipo } : e);
     f.ponerModelo(x.modelo || '');
+    f.ponerArriendo(x.arriendo !== undefined ? x.arriendo : (e && e[6] === '1'));
   });
 }
 function cargarEquipos(lista) {

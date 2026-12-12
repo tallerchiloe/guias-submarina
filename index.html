@@ -77,6 +77,10 @@
   .eq-campos .buscador { flex: 1; min-width: 0; }
   .sel-modelo.invalido { border-color: var(--error); background: #fdf0ef; }
   @media (max-width: 680px) { .eq-campos { flex-wrap: wrap; } .eq-campos .sel-modelo { flex: 1 1 100%; width: 100%; } }
+  .kit-eq + .kit-eq { border-top: 1px dashed var(--borde); padding-top: 10px; margin-top: 6px; }
+  .kit-cab { display: flex; align-items: center; justify-content: space-between; font-weight: 700; color: var(--azul); font-size: .86rem; margin-bottom: 6px; }
+  .kit-cab button { border: 0; background: none; color: var(--error); font: inherit; font-size: .8rem; cursor: pointer; }
+  #equiposSueltos:not(:empty) { border-top: 1px dashed var(--borde); padding-top: 10px; margin-top: 6px; }
   .fila-eq > button { border: 1px solid var(--borde); background: #fff; border-radius: 8px; cursor: pointer; color: var(--error); font-size: 1.1rem; height: 42px; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
   .b-pend { background: #fff1c7; color: #8a6100; } .b-ok { background: #dcf3e3; color: #1e6b3d; }
@@ -160,7 +164,11 @@
         <h3>🔧 Equipos <span>(opcional · solo los que van en esta guía)</span></h3>
         <div class="ayuda-eq">En ROV y Consola elige el <b>modelo</b> y escribe el <b>código</b> (ej: 2112, P0012). Elige de la lista (queda en verde ✔) o toca <b>➕ Agregar</b> si el código no está.</div>
         <div id="equiposSel"></div>
-        <button type="button" class="btn btn-sec" id="btnOtroEq">+ Otro equipo (2° ROV, celular, PC…)</button>
+        <div id="equiposSueltos"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-sec" id="btnOtroKit">+ Otro equipo completo (ROV, consola, sensor…)</button>
+          <button type="button" class="btn btn-sec" id="btnOtroEq">+ Celular, PC u otro suelto</button>
+        </div>
       </div>
 
       <div class="items">
@@ -394,7 +402,26 @@ function buscarEquipos(q, tipo, fila) {
              html: `➕ Agregar «${esc(nuevo)}» como código nuevo<small>No está en la base: se agrega a la planilla de equipos al crear la guía</small>` });
   return r;
 }
-function agregarFilaEq(tipo, fijo) {
+function kits() { return [...document.querySelectorAll('#equiposSel .kit-eq')]; }
+function numerarKits() {
+  const ks = kits();
+  ks.forEach((k, i) => { k.dataset.kit = i + 1; k.querySelector('.kit-cab span').textContent = 'Equipo ' + (i + 1); });
+  filasEq.forEach(f => { f.kit = f.d.closest('.kit-eq') ? Number(f.d.closest('.kit-eq').dataset.kit) : 0; });
+  document.querySelectorAll('#equiposSel .kit-cab').forEach(c => { c.style.display = ks.length > 1 ? '' : 'none'; });
+}
+function agregarKit() {
+  const k = document.createElement('div'); k.className = 'kit-eq';
+  k.innerHTML = '<div class="kit-cab"><span>Equipo</span><button type="button">✕ Quitar este equipo</button></div>';
+  $('equiposSel').appendChild(k);
+  const filas = TIPOS_FIJOS.map(t => agregarFilaEq(t, true, k));
+  k.querySelector('.kit-cab button').onclick = () => {
+    if (kits().length <= 1) return;
+    filasEq = filasEq.filter(f => !filas.includes(f)); k.remove(); numerarKits(); guardarBorrador();
+  };
+  numerarKits();
+  return filas;
+}
+function agregarFilaEq(tipo, fijo, cont) {
   const d = document.createElement('div'); d.className = 'fila-eq';
   d.innerHTML = (fijo ? `<div class="tipo-eq">${NOMBRE_TIPO[tipo]}</div>`
     : `<select class="sel-tipo" title="Tipo de equipo">${Object.keys(NOMBRE_TIPO).map(k => `<option value="${k}"${k === tipo ? ' selected' : ''}>${NOMBRE_TIPO[k]}</option>`).join('')}</select>`) +
@@ -424,26 +451,27 @@ function agregarFilaEq(tipo, fijo) {
   fila.ponerModelo = m => { selMod.value = MODELOS.includes(m) ? m : ''; };
   fila.selModelo = selMod;
   verModelo();
-  $('equiposSel').appendChild(d); filasEq.push(fila);
+  (cont || $('equiposSueltos')).appendChild(d); filasEq.push(fila);
+  fila.kit = cont ? Number(cont.dataset.kit || 0) : 0;
   return fila;
 }
 function limpiarEquipos() {
-  filasEq.filter(f => !f.fijo).forEach(f => f.d.remove());
-  filasEq = filasEq.filter(f => f.fijo);
-  if (!filasEq.length) TIPOS_FIJOS.forEach(t => agregarFilaEq(t, true));
-  filasEq.forEach(f => { f.b.set(null); f.ponerModelo(''); });
+  $('equiposSel').innerHTML = ''; $('equiposSueltos').innerHTML = ''; filasEq = [];
+  agregarKit();
 }
 function leerEquiposSel() {
-  return filasEq.filter(f => f.b.get()).map(f => {
+  return filasEq.filter(f => f.b.get()).sort((a, b) => (a.kit || 99) - (b.kit || 99)).map(f => {
     const e = f.b.get();
-    return e.nuevo ? { tipo: f.tipo, nuevo: true, codigo: e.codigo, modelo: f.modelo() } : { tipo: f.tipo, id: e[0], modelo: f.modelo() };
+    const x = e.nuevo ? { tipo: f.tipo, nuevo: true, codigo: e.codigo, modelo: f.modelo() } : { tipo: f.tipo, id: e[0], modelo: f.modelo() };
+    x.kit = f.kit || 0;
+    return x;
   });
 }
-function itemDeEquipo(x) {
+function itemDeEquipo(x, numerar) {
   const e = x.nuevo ? null : equiposPorId[x.id];
   const cod = x.nuevo ? x.codigo : (e ? codigoCorto(e) : x.id);
-  const sn = e && e[4] && norm(e[4]) !== norm(cod) ? ' · S/N ' + e[4] : '';
-  const it = { cantidad: '1', descripcion: (NOMBRE_TIPO[x.tipo] || x.tipo) + ': ' + (x.modelo ? x.modelo + ' ' : '') + cod + sn, modelo: x.modelo || '' };
+  const sn = e && e[4] && !norm(cod).includes(norm(e[4])) ? ' · S/N ' + e[4] : '';
+  const it = { cantidad: '1', descripcion: (NOMBRE_TIPO[x.tipo] || x.tipo) + (numerar && x.kit ? ' ' + x.kit : '') + ': ' + (x.modelo ? x.modelo + ' ' : '') + cod + sn, modelo: x.modelo || '' };
   if (x.nuevo) it.equipoNuevo = { tipo: x.tipo, codigo: x.codigo, modelo: x.modelo || '' }; else it.equipoId = x.id;
   return it;
 }
@@ -454,7 +482,11 @@ function ponerEquiposSel(sel) {
     const e = x.nuevo ? null : equiposPorId[x.id];
     if (!x.nuevo && !e) return;
     const tipo = x.tipo || e[2];
-    let f = filasEq.find(f => f.fijo && f.tipo === tipo && !f.b.get());
+    let f = null;
+    if (x.kit && TIPOS_FIJOS.includes(tipo)) {
+      while (kits().length < x.kit) agregarKit();
+      f = filasEq.find(f => f.fijo && f.kit === x.kit && f.tipo === tipo && !f.b.get());
+    } else if (x.kit === undefined) f = filasEq.find(f => f.fijo && f.tipo === tipo && !f.b.get()); // borradores antiguos
     if (!f) f = agregarFilaEq(tipo, false);
     f.b.set(x.nuevo ? { nuevo: true, codigo: x.codigo, tipo } : e);
     f.ponerModelo(x.modelo || '');
@@ -533,7 +565,8 @@ function leerItems() {
 }
 function leerDatos() {
   const eqSel = leerEquiposSel(), libres = leerItems(), c = bCentro.get();
-  const items = eqSel.map(itemDeEquipo).concat(libres);
+  const numerar = new Set(eqSel.filter(x => x.kit).map(x => x.kit)).size > 1;
+  const items = eqSel.map(x => itemDeEquipo(x, numerar)).concat(libres);
   return { fecha: $('fecha').value, centro: c ? c.nombre : $('centro').value.trim(), centroNuevo: !!(c && c.nuevo), centroSel: c,
            piloto: $('piloto').value.trim(), items, eqSel, libres, observaciones: $('obs').value.trim(), retira: $('retira').value.trim(),
            tipo: tipoGuia, destino: tipoGuia === 'ENTRADA' ? $('destino').value : '' };
@@ -778,7 +811,8 @@ $('btnVista').onclick = () => {
   window.open(doc.output('bloburl'), '_blank');
 };
 $('btnItem').onclick = () => agregarItem();
-$('btnOtroEq').onclick = () => { const f = agregarFilaEq('ROV', false); f.b.input.focus(); };
+$('btnOtroEq').onclick = () => { const f = agregarFilaEq('CELULAR', false); f.b.input.focus(); };
+$('btnOtroKit').onclick = () => { const fs = agregarKit(); fs[0].selModelo.focus(); fs[0].d.scrollIntoView({ block: 'center', behavior: 'smooth' }); guardarBorrador(); };
 $('btnRecargar').onclick = cargarHistorial;
 
 // ---------- Configuración ----------

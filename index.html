@@ -78,6 +78,7 @@
   .chk-arr { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; margin: 0; padding: 0 9px; height: 42px; border: 1px solid var(--borde); border-radius: 8px; background: #fff; font-size: .8rem; font-weight: 600; color: var(--suave); cursor: pointer; user-select: none; }
   .chk-arr input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #7b4fa3; }
   .chk-arr.on { background: #efe3fa; border-color: #b48fd6; color: #5d3a80; }
+  .tag-rep { display: inline-block; font-size: .68rem; font-weight: 700; color: #9b2c24; background: #f9d6d5; border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
   .tag-arr { display: inline-block; font-size: .68rem; font-weight: 700; color: #5d3a80; background: #efe3fa; border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
   .sel-modelo.invalido { border-color: var(--error); background: #fdf0ef; }
   @media (max-width: 680px) { .eq-campos { flex-wrap: wrap; } .eq-campos .sel-modelo { flex: 1 1 0; width: auto; min-width: 0; } .eq-campos .buscador { flex: 1 1 100%; } }
@@ -386,9 +387,11 @@ let filasEq = [];
 function idsElegidos(excepto) { return filasEq.filter(f => f !== excepto && f.b.get() && !f.b.get().nuevo).map(f => f.b.get()[0]); }
 function buscarEquipos(q, tipo, fila) {
   const nq = norm(q), usados = idsElegidos(fila);
+  // Un mismo equipo (misma serie) no se puede elegir dos veces, aunque esté repetido en la base.
+  const seriesUsadas = usados.map(id => equiposPorId[id]).filter(Boolean).map(e => e[2] + '|' + norm(e[4])).filter(k => k.split('|')[1].length >= 4);
   const out = [];
   equiposLista.forEach(e => {
-    if (e[2] !== tipo || usados.includes(e[0])) return;
+    if (e[2] !== tipo || usados.includes(e[0]) || seriesUsadas.includes(e[2] + '|' + norm(e[4]))) return;
     const c = norm(codigoCorto(e)), s = norm(e[4]);
     let p = 9;
     if (!nq) p = 5;
@@ -400,7 +403,7 @@ function buscarEquipos(q, tipo, fila) {
   out.sort((a, b) => a[0] - b[0] || codigoCorto(a[1]).localeCompare(codigoCorto(b[1])));
   const r = out.slice(0, 60).map(([, e]) => ({
     dato: e, valor: codigoCorto(e),
-    html: `<b>${resaltar(codigoCorto(e), q)}</b>${e[6] === '1' ? ' <span class="tag-arr">ARRIENDO</span>' : ''}<small>${serieVisible(e) ? 'S/N ' + resaltar(serieVisible(e), q) + ' · ' : ''}📍 ${esc(e[5])}</small>`
+    html: `<b>${resaltar(codigoCorto(e), q)}</b>${e[6] === '1' ? ' <span class="tag-arr">ARRIENDO</span>' : ''}${e[7] === '1' ? ' <span class="tag-rep">⚠ REPETIDO</span>' : ''}<small>${serieVisible(e) ? 'S/N ' + resaltar(serieVisible(e), q) + ' · ' : ''}📍 ${esc(e[5])}</small>`
   }));
   const nuevo = String(q || '').trim().toUpperCase().replace(/\s+/g, ' ');
   if (nq.length >= 3 && !r.some(x => norm(x.valor) === nq))
@@ -448,7 +451,8 @@ function agregarFilaEq(tipo, fijo, cont) {
     vacio: q => equiposLista.length ? 'Escribe el código…' : 'Cargando la base de equipos…',
     valor: e => e.nuevo ? e.codigo : codigoCorto(e),
     nota: e => e.nuevo ? '<span class="nuevo">🆕 Código nuevo: se agregará a la planilla de equipos</span>'
-      : `<span class="ok">✔ En la base${e[6] === '1' ? ' · ARRIENDO' : ''}${serieVisible(e) ? ' · S/N ' + esc(serieVisible(e)) : ''} · hoy en 📍 ${esc(e[5])}</span>`,
+      : (e[7] === '1' ? '<span class="nuevo">⚠ Este código está repetido en la base: al crear la guía queda solo en el destino y se borran las copias</span><br>' : '') +
+        `<span class="ok">✔ En la base${e[6] === '1' ? ' · ARRIENDO' : ''}${serieVisible(e) ? ' · S/N ' + esc(serieVisible(e)) : ''} · hoy en 📍 ${esc(e[5])}</span>`,
     error: 'Elige el código de la lista o toca «➕ Agregar»',
     alCambiar: e => { if (e && !e.nuevo) fila.ponerArriendo(e[6] === '1'); guardarBorrador(); }
   });

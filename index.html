@@ -51,6 +51,33 @@
   .item .nota { grid-column: 2 / 4; font-size: .76rem; margin-top: -3px; }
   .item .nota:empty { display: none; }
   .ayuda-eq { font-size: .8rem; color: var(--suave); margin: -2px 0 8px; }
+  .buscador { position: relative; }
+  .buscador input.elegido { border-color: #2e9d62; background: #effaf3; }
+  .buscador input.invalido { border-color: var(--error); background: #fdf0ef; }
+  .opciones { position: absolute; left: 0; right: 0; top: 100%; z-index: 30; background: #fff; border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 10px 28px rgba(10,30,45,.16); max-height: 290px; overflow-y: auto; margin-top: 4px; display: none; }
+  .opciones.abierto { display: block; }
+  .opcion { padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #eef3f6; font-size: .9rem; line-height: 1.3; }
+  .opcion small { display: block; color: var(--suave); font-size: .76rem; }
+  .opcion.activa, .opcion:hover { background: var(--celeste); }
+  .opcion.nuevo { color: #1e7d4f; font-weight: 600; background: #f1faf4; }
+  .opcion.vacia { color: var(--suave); cursor: default; font-size: .85rem; }
+  .opcion mark { background: #ffe58a; color: inherit; padding: 0 1px; border-radius: 2px; }
+  .nota-b { font-size: .76rem; margin-top: 4px; }
+  .nota-b:empty { display: none; }
+  .nota-b .ok { color: #1e6b3d; } .nota-b .err { color: var(--error); font-weight: 600; } .nota-b .nuevo { color: #8a6100; }
+  .seccion-eq { margin-top: 18px; border: 1px solid var(--borde); border-radius: 12px; padding: 14px; background: #fafcfd; }
+  .seccion-eq h3, .items h3 { margin: 0 0 4px; font-size: .95rem; color: var(--azul); }
+  .seccion-eq h3 span, .items h3 span { font-weight: 500; color: var(--suave); font-size: .82rem; }
+  .fila-eq { display: grid; grid-template-columns: 118px 1fr 38px; gap: 8px; align-items: start; margin-bottom: 8px; }
+  @media (max-width: 680px) { .fila-eq { grid-template-columns: 92px 1fr 34px; } }
+  .fila-eq .tipo-eq { font-weight: 600; color: var(--azul); font-size: .88rem; padding-top: 11px; }
+  .fila-eq select { padding: 9px 6px; font-size: .88rem; }
+  .eq-campos { display: flex; gap: 6px; align-items: flex-start; min-width: 0; }
+  .eq-campos .sel-modelo { flex: 0 0 120px; width: 120px; }
+  .eq-campos .buscador { flex: 1; min-width: 0; }
+  .sel-modelo.invalido { border-color: var(--error); background: #fdf0ef; }
+  @media (max-width: 680px) { .eq-campos { flex-wrap: wrap; } .eq-campos .sel-modelo { flex: 1 1 100%; width: 100%; } }
+  .fila-eq > button { border: 1px solid var(--borde); background: #fff; border-radius: 8px; cursor: pointer; color: var(--error); font-size: 1.1rem; height: 42px; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
   .b-pend { background: #fff1c7; color: #8a6100; } .b-ok { background: #dcf3e3; color: #1e6b3d; }
   .b-dif { background: #f9d6d5; color: #9b2c24; } .b-ent { background: #dff3ea; color: #1e7d4f; }
@@ -122,18 +149,23 @@
       </div>
       <div class="grid">
         <div><label for="fecha">Fecha</label><input type="date" id="fecha" required></div>
-        <div><label for="centro" id="lblCentro">Centro de cultivo (destino)</label><input id="centro" list="listaCentros" required placeholder="Ej: Centro Huyar"></div>
+        <div><label for="centro" id="lblCentro">Centro de cultivo (destino)</label><input id="centro" placeholder="Busca el centro…"></div>
         <div><label for="piloto">Piloto</label><input id="piloto" list="listaPilotos" required placeholder="Nombre del piloto"></div>
         <div id="campoDestino" style="display:none"><label for="destino">Destino (taller)</label>
           <select id="destino"><option>TALLER CHILOE</option><option>TALLER PUERTO MONTT</option><option>TALLER PMC</option><option>TALLER ANDRES MUÑOZ</option></select></div>
       </div>
-      <datalist id="listaCentros"></datalist>
       <datalist id="listaPilotos"></datalist>
-      <datalist id="listaEquipos"></datalist>
+
+      <div class="seccion-eq">
+        <h3>🔧 Equipos <span>(opcional · solo los que van en esta guía)</span></h3>
+        <div class="ayuda-eq">En ROV y Consola elige el <b>modelo</b> y escribe el <b>código</b> (ej: 2112, P0012). Elige de la lista (queda en verde ✔) o toca <b>➕ Agregar</b> si el código no está.</div>
+        <div id="equiposSel"></div>
+        <button type="button" class="btn btn-sec" id="btnOtroEq">+ Otro equipo (2° ROV, celular, PC…)</button>
+      </div>
 
       <div class="items">
+        <h3>📦 Insumos y otros <span>(texto libre)</span></h3>
         <div class="cab-items"><label>Cant.</label><label>Detalle</label><span></span></div>
-        <div class="ayuda-eq">🔎 ROV, controles, sensores, umbilicales, celulares y PC: escribe el código o la serie y <b>elígelo de la lista</b> (queda en verde ✔). Los insumos se escriben normal.</div>
         <div id="items"></div>
         <button type="button" class="btn btn-sec" id="btnItem">+ Agregar línea</button>
       </div>
@@ -199,7 +231,7 @@ const cfg = {
   get url() { const u = almacen.get('sc_url').trim(); return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) ? u : URL_APPS_SCRIPT_DEFECTO; },
   get clave() { return almacen.get('sc_clave'); }
 };
-const TALLERES = { chiloe: { nombre: 'Taller Chiloé', corto: '', ubic: 'TALLER CHILOE' }, pmontt: { nombre: 'Taller Puerto Montt', corto: 'PM', ubic: 'TALLER PUERTO MONTT' } };
+const TALLERES = { chiloe: { nombre: 'Taller Chiloé', corto: '', ubic: 'TALLER CHILOE', zona: 'CHILOÉ' }, pmontt: { nombre: 'Taller Puerto Montt', corto: 'PM', ubic: 'TALLER PUERTO MONTT', zona: 'PTO MONTT' } };
 // Cada link es de un área: tallerpmc.github.io = Puerto Montt; tallerchiloe.github.io = Chiloé.
 let taller = /^tallerpmc\./i.test(location.hostname) ? 'pmontt' : 'chiloe';
 function mostrarTaller() {
@@ -211,7 +243,7 @@ document.querySelectorAll('#talleres button').forEach(b => b.onclick = () => {
   if (b.dataset.t === taller) return;
   taller = b.dataset.t; almacen.set('sc_taller', taller); mostrarTaller();
   $('proximo').textContent = 'N° --'; $('aviso').className = 'aviso';
-  ['listaCentros', 'listaPilotos', 'listaRetira'].forEach(id => $(id).innerHTML = '');
+  ['listaPilotos', 'listaRetira'].forEach(id => $(id).innerHTML = ''); centrosLista = [];
   cargarHistorial();
 });
 // Puerto Montt entra sin clave; Chiloé la pide.
@@ -252,7 +284,7 @@ function agregarItem(v) {
   const d = document.createElement('div');
   d.className = 'item';
   d.innerHTML = `<input class="cant" inputmode="decimal" placeholder="1" value="${esc(v.cantidad)}">
-    <input class="desc" list="listaEquipos" placeholder="Detalle o código del equipo" value="${esc(v.descripcion)}">
+    <input class="desc" placeholder="Ej: cabo, grilletes, baterías…" value="${esc(v.descripcion)}">
     <button type="button" title="Quitar">×</button><div class="nota"></div>`;
   d.querySelector('button').onclick = () => { d.remove(); if (!$('items').children.length) agregarItem(); };
   d.querySelector('.desc').addEventListener('input', () => marcarLinea(d));
@@ -260,31 +292,220 @@ function agregarItem(v) {
   marcarLinea(d);
 }
 
+// ---------- Buscador con lista (equipos y centros) ----------
+function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function resaltar(texto, q) {
+  const t = String(texto || ''), nq = norm(q);
+  if (!nq) return esc(t);
+  // busca la coincidencia ignorando guiones/espacios y la marca en el texto original
+  const pos = []; let plano = '';
+  for (let i = 0; i < t.length; i++) { const c = norm(t[i]); if (c) { plano += c; pos.push(i); } }
+  const k = plano.lastIndexOf(nq);
+  if (k < 0) return esc(t);
+  const a = pos[k], b = pos[k + nq.length - 1] + 1;
+  return esc(t.slice(0, a)) + '<mark>' + esc(t.slice(a, b)) + '</mark>' + esc(t.slice(b));
+}
+function crearBuscador(input, o) {
+  const wrap = document.createElement('div'); wrap.className = 'buscador';
+  input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
+  const lista = document.createElement('div'); lista.className = 'opciones'; wrap.appendChild(lista);
+  const nota = document.createElement('div'); nota.className = 'nota-b'; wrap.appendChild(nota);
+  input.setAttribute('autocomplete', 'off'); input.setAttribute('autocapitalize', 'characters'); input.spellcheck = false;
+  let elegido = null, res = [], act = -1;
+  const abierto = () => lista.classList.contains('abierto');
+  function pintar() {
+    res = o.buscar(input.value); act = res.length ? 0 : -1;
+    lista.innerHTML = res.length ? res.map((r, i) => `<div class="opcion${r.nuevo ? ' nuevo' : ''}${i === act ? ' activa' : ''}" data-i="${i}">${r.html}</div>`).join('')
+      : `<div class="opcion vacia">${o.vacio(input.value)}</div>`;
+    lista.classList.add('abierto');
+  }
+  function marcar() { [...lista.children].forEach((d, i) => d.classList.toggle('activa', i === act)); const a = lista.children[act]; if (a) a.scrollIntoView({ block: 'nearest' }); }
+  function estado() {
+    const v = input.value.trim(), foco = document.activeElement === input;
+    input.classList.toggle('elegido', !!elegido);
+    input.classList.toggle('invalido', !elegido && !!v && !foco);
+    nota.innerHTML = elegido ? o.nota(elegido) : (v && !foco ? '<span class="err">' + o.error + '</span>' : '');
+  }
+  function elegir(r) {
+    elegido = r ? r.dato : null; input.value = r ? r.valor : '';
+    lista.classList.remove('abierto'); estado(); if (o.alCambiar) o.alCambiar(elegido);
+  }
+  input.addEventListener('input', () => { elegido = null; pintar(); estado(); if (o.alCambiar) o.alCambiar(null); });
+  input.addEventListener('focus', () => { if (!elegido) pintar(); });
+  input.addEventListener('keydown', e => {
+    if (!abierto()) return;
+    if (e.key === 'ArrowDown') { act = Math.min(act + 1, res.length - 1); marcar(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { act = Math.max(act - 1, 0); marcar(); e.preventDefault(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (act >= 0) elegir(res[act]); }
+    else if (e.key === 'Escape') lista.classList.remove('abierto');
+  });
+  lista.addEventListener('mousedown', e => e.preventDefault()); // no pierde el foco al tocar la lista
+  lista.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (d) elegir(res[+d.dataset.i]); });
+  input.addEventListener('blur', () => setTimeout(() => {
+    if (document.activeElement === input) return;
+    lista.classList.remove('abierto');
+    if (!elegido && input.value.trim() && o.exacto) { const r = o.exacto(input.value); if (r) return elegir(r); }
+    estado();
+  }, 220));
+  return {
+    input,
+    get: () => elegido,
+    pendiente: () => !elegido && !!input.value.trim(),
+    set(d) { elegido = d || null; input.value = d ? o.valor(d) : ''; lista.classList.remove('abierto'); estado(); },
+    estado
+  };
+}
+
 // ---------- Equipos (base de datos del inventario) ----------
-let equiposLista = [], equiposPorEtiqueta = {};
+let equiposLista = [], equiposPorId = {}, eqPendientes = null;
+const NOMBRE_TIPO = { ROV: 'ROV', CONTROLADOR: 'Consola', SENSOR: 'Sensor', UMBILICAL: 'Umbilical', GRABBER: 'Grabber', CELULAR: 'Celular', PC: 'PC' };
+const TIPOS_FIJOS = ['ROV', 'CONTROLADOR', 'SENSOR', 'UMBILICAL', 'GRABBER'];
 function etiquetaEquipo(e) { // e = [id, código, tipo, modelo, serie, ubicación]
   return (e[1] || (e[2] + ' ' + e[3])) + ' · ' + e[3] + (e[4] && e[4] !== 'S/N' && e[4] !== e[1] ? ' · S/N ' + e[4] : '');
 }
+const CON_MODELO = ['ROV', 'CONTROLADOR'];
+const MODELOS = ['DTG2', 'DTG3', 'CHASING M2', 'CHASING M2S', 'CHASING M2 PRO', 'CHASING PRO MAX', 'PIVOT', 'MARINE CONNECTION', 'ARRIENDO', 'OTRO'];
+// Código sin la abreviatura del modelo: DTG2-2218 → 2218, CH-P0012 → P0012, CG3-1341 → 1341
+function nucleo(e) { const c = String(e[1] || '').trim(); const m = c.match(/^[A-Z]+\d?\s*-\s*(.+)$/i); return m ? m[1].trim() : (c || String(e[4] || '')); }
+function codigoCorto(e) { return CON_MODELO.includes(e[2]) ? nucleo(e) : (e[1] || (e[3] + ' ' + e[4])); }
+let filasEq = [];
+function idsElegidos(excepto) { return filasEq.filter(f => f !== excepto && f.b.get() && !f.b.get().nuevo).map(f => f.b.get()[0]); }
+function buscarEquipos(q, tipo, fila) {
+  const nq = norm(q), usados = idsElegidos(fila);
+  const out = [];
+  equiposLista.forEach(e => {
+    if (e[2] !== tipo || usados.includes(e[0])) return;
+    const c = norm(codigoCorto(e)), s = norm(e[4]);
+    let p = 9;
+    if (!nq) p = 5;
+    else if (c === nq || c.endsWith(nq) || s.endsWith(nq)) p = 0;
+    else if (c.startsWith(nq) || s.startsWith(nq)) p = 1;
+    else if (c.includes(nq) || s.includes(nq)) p = 2;
+    if (p < 9) out.push([p, e]);
+  });
+  out.sort((a, b) => a[0] - b[0] || codigoCorto(a[1]).localeCompare(codigoCorto(b[1])));
+  const r = out.slice(0, 60).map(([, e]) => ({
+    dato: e, valor: codigoCorto(e),
+    html: `<b>${resaltar(codigoCorto(e), q)}</b><small>${e[4] && norm(e[4]) !== norm(codigoCorto(e)) ? 'S/N ' + resaltar(e[4], q) + ' · ' : ''}📍 ${esc(e[5])}</small>`
+  }));
+  const nuevo = String(q || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (nq.length >= 3 && !r.some(x => norm(x.valor) === nq))
+    r.push({ nuevo: true, valor: nuevo, dato: { nuevo: true, codigo: nuevo, tipo },
+             html: `➕ Agregar «${esc(nuevo)}» como código nuevo<small>No está en la base: se agrega a la planilla de equipos al crear la guía</small>` });
+  return r;
+}
+function agregarFilaEq(tipo, fijo) {
+  const d = document.createElement('div'); d.className = 'fila-eq';
+  d.innerHTML = (fijo ? `<div class="tipo-eq">${NOMBRE_TIPO[tipo]}</div>`
+    : `<select class="sel-tipo" title="Tipo de equipo">${Object.keys(NOMBRE_TIPO).map(k => `<option value="${k}"${k === tipo ? ' selected' : ''}>${NOMBRE_TIPO[k]}</option>`).join('')}</select>`) +
+    `<div class="eq-campos"><select class="sel-modelo" title="Modelo"><option value="">Modelo…</option>${MODELOS.map(m => `<option>${m}</option>`).join('')}</select>` +
+    `<input placeholder="Código (últimos dígitos)"></div><button type="button" title="${fijo ? 'Borrar' : 'Quitar'}">×</button>`;
+  const fila = { tipo, fijo, d };
+  const selMod = d.querySelector('.sel-modelo');
+  fila.modelo = () => CON_MODELO.includes(fila.tipo) ? selMod.value : '';
+  const verModelo = () => { selMod.style.display = CON_MODELO.includes(fila.tipo) ? '' : 'none'; };
+  fila.b = crearBuscador(d.querySelector('.eq-campos input'), {
+    buscar: q => buscarEquipos(q, fila.tipo, fila),
+    exacto: q => { const r = buscarEquipos(q, fila.tipo, fila).filter(x => !x.nuevo); return norm(q).length >= 3 && r.length === 1 ? r[0] : null; },
+    vacio: q => equiposLista.length ? 'Escribe el código…' : 'Cargando la base de equipos…',
+    valor: e => e.nuevo ? e.codigo : codigoCorto(e),
+    nota: e => e.nuevo ? '<span class="nuevo">🆕 Código nuevo: se agregará a la planilla de equipos</span>'
+      : `<span class="ok">✔ En la base${e[4] && norm(e[4]) !== norm(codigoCorto(e)) ? ' · S/N ' + esc(e[4]) : ''} · hoy en 📍 ${esc(e[5])}</span>`,
+    error: 'Elige el código de la lista o toca «➕ Agregar»',
+    alCambiar: () => guardarBorrador()
+  });
+  selMod.onchange = () => { selMod.classList.remove('invalido'); guardarBorrador(); };
+  const selTipo = d.querySelector('.sel-tipo');
+  if (selTipo) selTipo.onchange = () => { fila.tipo = selTipo.value; fila.b.set(null); selMod.value = ''; verModelo(); guardarBorrador(); };
+  d.querySelector('button').onclick = () => {
+    if (fijo) { fila.b.set(null); selMod.value = ''; } else { d.remove(); filasEq = filasEq.filter(f => f !== fila); }
+    guardarBorrador();
+  };
+  fila.ponerModelo = m => { selMod.value = MODELOS.includes(m) ? m : ''; };
+  fila.selModelo = selMod;
+  verModelo();
+  $('equiposSel').appendChild(d); filasEq.push(fila);
+  return fila;
+}
+function limpiarEquipos() {
+  filasEq.filter(f => !f.fijo).forEach(f => f.d.remove());
+  filasEq = filasEq.filter(f => f.fijo);
+  if (!filasEq.length) TIPOS_FIJOS.forEach(t => agregarFilaEq(t, true));
+  filasEq.forEach(f => { f.b.set(null); f.ponerModelo(''); });
+}
+function leerEquiposSel() {
+  return filasEq.filter(f => f.b.get()).map(f => {
+    const e = f.b.get();
+    return e.nuevo ? { tipo: f.tipo, nuevo: true, codigo: e.codigo, modelo: f.modelo() } : { tipo: f.tipo, id: e[0], modelo: f.modelo() };
+  });
+}
+function itemDeEquipo(x) {
+  const e = x.nuevo ? null : equiposPorId[x.id];
+  const cod = x.nuevo ? x.codigo : (e ? codigoCorto(e) : x.id);
+  const sn = e && e[4] && norm(e[4]) !== norm(cod) ? ' · S/N ' + e[4] : '';
+  const it = { cantidad: '1', descripcion: (NOMBRE_TIPO[x.tipo] || x.tipo) + ': ' + (x.modelo ? x.modelo + ' ' : '') + cod + sn, modelo: x.modelo || '' };
+  if (x.nuevo) it.equipoNuevo = { tipo: x.tipo, codigo: x.codigo, modelo: x.modelo || '' }; else it.equipoId = x.id;
+  return it;
+}
+function ponerEquiposSel(sel) {
+  if (!sel || !sel.length) return;
+  if (!equiposLista.length && sel.some(x => !x.nuevo)) { eqPendientes = sel; return; } // se aplican cuando llegue la base
+  sel.forEach(x => {
+    const e = x.nuevo ? null : equiposPorId[x.id];
+    if (!x.nuevo && !e) return;
+    const tipo = x.tipo || e[2];
+    let f = filasEq.find(f => f.fijo && f.tipo === tipo && !f.b.get());
+    if (!f) f = agregarFilaEq(tipo, false);
+    f.b.set(x.nuevo ? { nuevo: true, codigo: x.codigo, tipo } : e);
+    f.ponerModelo(x.modelo || '');
+  });
+}
 function cargarEquipos(lista) {
-  equiposLista = lista || []; equiposPorEtiqueta = {};
-  $('listaEquipos').innerHTML = equiposLista.map(e => {
-    let et = etiquetaEquipo(e);
-    if (equiposPorEtiqueta[et]) et += ' · ' + e[0];
-    equiposPorEtiqueta[et] = e;
-    return `<option value="${esc(et)}" label="📍 ${esc(e[5])} · ${esc(e[2])}">`;
-  }).join('');
+  equiposLista = lista || []; equiposPorId = {};
+  equiposLista.forEach(e => { equiposPorId[e[0]] = e; });
+  // refresca los ya elegidos con la ubicación actual
+  filasEq.forEach(f => { const e = f.b.get(); if (e && !e.nuevo && equiposPorId[e[0]]) f.b.set(equiposPorId[e[0]]); });
+  if (eqPendientes) { const p = eqPendientes; eqPendientes = null; restaurando = true; ponerEquiposSel(p); restaurando = false; }
   document.querySelectorAll('#items .item').forEach(marcarLinea);
 }
 const PARECE_EQUIPO = /\b(dtg|dg3|cg\d|cdtg|cch|cchas|ch\s*-|ch\s*m2|chm2|cham2|chasing|gzmn|gzpn|pivot|vortex|mc\s*-|umbilical|umb\b|sensor|grabber|celular|pc\b)|\b\d{6,}\b/i;
 function marcarLinea(d) {
-  const inp = d.querySelector('.desc'), v = inp.value.trim(), e = equiposPorEtiqueta[v];
-  const posible = !e && equiposLista.length > 0 && PARECE_EQUIPO.test(v);
-  inp.classList.toggle('es-equipo', !!e);
+  const inp = d.querySelector('.desc'), v = inp.value.trim();
+  const posible = completar === null && equiposLista.length > 0 && PARECE_EQUIPO.test(v);
   inp.classList.toggle('posible', posible);
-  d.dataset.equipo = e ? e[0] : '';
-  d.querySelector('.nota').innerHTML = e
-    ? `<span style="color:#1e6b3d">✔ ${esc(e[2])} de la base · hoy en 📍 ${esc(e[5])}</span>`
-    : (posible ? '<span style="color:#8a6100">⚠ Parece un equipo: elígelo de la lista para que el inventario se actualice bien</span>' : '');
+  d.querySelector('.nota').innerHTML = posible ? '<span style="color:#8a6100">⚠ Parece un equipo: búscalo arriba en «🔧 Equipos» para que el inventario se actualice</span>' : '';
+}
+
+// ---------- Centros (planilla maestra) ----------
+let centrosLista = []; // [nombre, zona, tipo]
+function buscarCentros(q) {
+  const nq = norm(q), zona = TALLERES[taller].zona;
+  const r = centrosLista.filter(c => !nq || norm(c[0]).includes(nq))
+    .sort((a, b) => (a[1] === zona ? 0 : 1) - (b[1] === zona ? 0 : 1) || a[0].localeCompare(b[0]))
+    .slice(0, 80)
+    .map(c => ({ dato: { nombre: c[0], zona: c[1], tipo: c[2] }, valor: c[0],
+                 html: `<b>${resaltar(c[0], q)}</b><small>${esc(c[1] || '')}${c[2] && c[2] !== 'CENTRO' ? ' · ' + esc(c[2]) : ''}</small>` }));
+  const nuevo = String(q || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (nuevo.length >= 3 && !centrosLista.some(c => norm(c[0]) === nq))
+    r.push({ nuevo: true, dato: { nombre: nuevo, zona: zona, tipo: 'SPOT', nuevo: true }, valor: nuevo,
+             html: `➕ Agregar «${esc(nuevo)}» como centro nuevo / spot<small>Queda guardado en la planilla maestra de centros</small>` });
+  return r;
+}
+const bCentro = crearBuscador($('centro'), {
+  buscar: buscarCentros,
+  exacto: q => { const c = centrosLista.find(c => norm(c[0]) === norm(q)); return c ? { dato: { nombre: c[0], zona: c[1], tipo: c[2] }, valor: c[0] } : null; },
+  vacio: () => 'Escribe el nombre del centro…',
+  valor: c => c.nombre,
+  nota: c => c.nuevo ? '<span class="nuevo">🆕 Centro nuevo / spot: se agregará a la planilla maestra al crear la guía</span>'
+    : c.historial ? '' : `<span class="ok">✔ ${esc(c.zona || '')}${c.tipo && c.tipo !== 'CENTRO' ? ' · ' + esc(c.tipo) : ''}</span>`,
+  error: 'Elige el centro de la lista, o escríbelo completo y toca «➕ Agregar»',
+  alCambiar: () => guardarBorrador()
+});
+function ponerCentro(c, nombre) {
+  if (c && c.nombre) return bCentro.set(c);
+  if (!nombre) return bCentro.set(null);
+  const x = centrosLista.find(k => norm(k[0]) === norm(nombre));
+  bCentro.set(x ? { nombre: x[0], zona: x[1], tipo: x[2] } : { nombre: nombre, historial: true });
 }
 
 // ---------- Tipo de guía: Salida / Entrada ----------
@@ -307,17 +528,30 @@ const tokensCreados = {};
 function leerItems() {
   return [...document.querySelectorAll('#items .item')].map(d => ({
     cantidad: d.querySelector('.cant').value.trim(),
-    descripcion: d.querySelector('.desc').value.trim(),
-    equipoId: d.dataset.equipo || ''
+    descripcion: d.querySelector('.desc').value.trim()
   })).filter(i => i.cantidad || i.descripcion);
 }
 function leerDatos() {
-  return { fecha: $('fecha').value, centro: $('centro').value.trim(), piloto: $('piloto').value.trim(),
-           items: leerItems(), observaciones: $('obs').value.trim(), retira: $('retira').value.trim(),
+  const eqSel = leerEquiposSel(), libres = leerItems(), c = bCentro.get();
+  const items = eqSel.map(itemDeEquipo).concat(libres);
+  return { fecha: $('fecha').value, centro: c ? c.nombre : $('centro').value.trim(), centroNuevo: !!(c && c.nuevo), centroSel: c,
+           piloto: $('piloto').value.trim(), items, eqSel, libres, observaciones: $('obs').value.trim(), retira: $('retira').value.trim(),
            tipo: tipoGuia, destino: tipoGuia === 'ENTRADA' ? $('destino').value : '' };
 }
+// Pone en el formulario equipos + líneas libres (de un borrador, de una guía a completar o de una versión anterior).
+function ponerLineas(d) {
+  limpiarEquipos();
+  let libres = d.libres, sel = d.eqSel;
+  if (!libres) { // formato antiguo: todo venía en items (los equipos con equipoId)
+    sel = (d.items || []).filter(i => i.equipoId).map(i => ({ id: i.equipoId }));
+    libres = (d.items || []).filter(i => !i.equipoId);
+  }
+  $('items').innerHTML = '';
+  (libres && libres.length ? libres : [{}]).forEach(i => agregarItem(i));
+  ponerEquiposSel(sel);
+}
 function hoy() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
-function limpiar() { ponerTipo('SALIDA'); $('centro').value = ''; $('piloto').value = ''; $('obs').value = ''; $('retira').value = ''; $('items').innerHTML = ''; agregarItem(); $('fecha').value = hoy(); restaurando = true; fotos = []; dibujarFotos(); restaurando = false; $('estadoBorrador').textContent = ''; $('avisoBorrador').className = 'aviso'; }
+function limpiar() { ponerTipo('SALIDA'); bCentro.set(null); $('piloto').value = ''; $('obs').value = ''; $('retira').value = ''; $('items').innerHTML = ''; agregarItem(); limpiarEquipos(); eqPendientes = null; $('fecha').value = hoy(); restaurando = true; fotos = []; dibujarFotos(); restaurando = false; $('estadoBorrador').textContent = ''; $('avisoBorrador').className = 'aviso'; }
 
 // ---------- Fotos (se comprimen en el teléfono antes de usarlas) ----------
 const MAX_FOTOS = 8, LADO_MAX = 1280, PESO_OBJETIVO = 220 * 1024;
@@ -393,10 +627,9 @@ function restaurarBorrador(b) {
   const d = b.d || {};
   ponerTipo(d.tipo, d.destino);
   $('fecha').value = d.fecha || hoy();
-  $('centro').value = d.centro || ''; $('piloto').value = d.piloto || '';
+  ponerCentro(d.centroSel, d.centro); $('piloto').value = d.piloto || '';
   $('obs').value = d.observaciones || ''; $('retira').value = d.retira || '';
-  $('items').innerHTML = '';
-  (d.items && d.items.length ? d.items : [{}]).forEach(i => agregarItem(i));
+  ponerLineas(d);
   fotos = Array.isArray(b.fotos) ? b.fotos : [];
   dibujarFotos();
   restaurando = false;
@@ -421,7 +654,8 @@ async function cargarHistorial() {
   try {
     const j = await api('listar');
     if (pedido !== taller) return; // cambiaron de taller mientras cargaba
-    $('listaCentros').innerHTML = j.centros.map(c => `<option value="${esc(c)}">`).join('');
+    centrosLista = (j.centrosMaestra && j.centrosMaestra.length ? j.centrosMaestra : (j.centros || []).map(c => [String(c).toUpperCase(), '', 'CENTRO']));
+    if (!bCentro.get() && $('centro').value.trim()) bCentro.estado();
     $('listaPilotos').innerHTML = j.pilotos.map(p => `<option value="${esc(p)}">`).join('');
     $('listaRetira').innerHTML = (j.retiran || []).map(p => `<option value="${esc(p)}">`).join('');
     const ultimo = j.guias.length ? Math.max(...j.guias.map(g => Number(g.numero) || 0)) : 0;
@@ -449,10 +683,9 @@ function completarGuia(numero, datos) {
   restaurando = true;
   ponerTipo(datos.tipo, datos.destino);
   $('fecha').value = datos.fecha || hoy();
-  $('centro').value = datos.centro || ''; $('piloto').value = datos.piloto || '';
+  ponerCentro(datos.centroSel, datos.centro); $('piloto').value = datos.piloto || '';
   $('obs').value = datos.observaciones || ''; $('retira').value = datos.retira || '';
-  $('items').innerHTML = '';
-  (datos.items && datos.items.length ? datos.items : [{}]).forEach(i => agregarItem(i));
+  ponerLineas(datos.libres ? datos : { libres: datos.items || [], eqSel: [] });
   dibujarFotos();
   restaurando = false;
   const num = GuiaPDF.formatoNumero(completar);
@@ -490,12 +723,19 @@ $('historial').addEventListener('click', e => {
 $('form').addEventListener('submit', async ev => {
   ev.preventDefault();
   const datos = leerDatos();
-  if (!datos.items.length && !confirm('La guía no tiene líneas de detalle. ¿Generarla igual?')) return;
+  if (!datos.items.length && !confirm('La guía no tiene equipos ni líneas de detalle. ¿Generarla igual?')) return;
   const btn = $('btnGenerar'); btn.disabled = true;
   const tk = taller, t = TALLERES[tk];
   const enCompletar = completar;
+  const malEq = filasEq.filter(f => f.b.pendiente()).map(f => NOMBRE_TIPO[f.tipo]);
+  const sinModelo = filasEq.filter(f => f.b.get() && CON_MODELO.includes(f.tipo) && !f.modelo());
+  if (!enCompletar && sinModelo.length) { sinModelo.forEach(f => f.selModelo.classList.add('invalido')); aviso($('aviso'), 'error', '⚠ Elige el modelo (DTG2, DTG3, Chasing…) en: <b>' + esc(sinModelo.map(f => NOMBRE_TIPO[f.tipo]).join(', ')) + '</b>'); sinModelo[0].selModelo.focus(); btn.disabled = false; return; }
+  if (!enCompletar && malEq.length) { aviso($('aviso'), 'error', '⚠ Elige de la lista el equipo en: <b>' + esc(malEq.join(', ')) + '</b> (o bórralo con ×).'); filasEq.find(f => f.b.pendiente()).b.input.focus(); btn.disabled = false; return; }
+  if (!datos.centro) { aviso($('aviso'), 'error', '⚠ Falta el ' + (datos.tipo === 'ENTRADA' ? 'centro de origen.' : 'centro de cultivo.')); $('centro').focus(); btn.disabled = false; return; }
+  if (!enCompletar && !bCentro.get()) { aviso($('aviso'), 'error', '⚠ Elige el centro de la lista, o escríbelo completo y toca «➕ Agregar» si es un spot nuevo.'); $('centro').focus(); btn.disabled = false; return; }
+  if (!datos.piloto) { aviso($('aviso'), 'error', '⚠ Falta el piloto.'); $('piloto').focus(); btn.disabled = false; return; }
   const ids = datos.items.map(i => i.equipoId).filter(Boolean);
-  if (new Set(ids).size !== ids.length) { aviso($('aviso'), 'error', '⚠ Hay un equipo repetido en el detalle.'); btn.disabled = false; return; }
+  if (new Set(ids).size !== ids.length) { aviso($('aviso'), 'error', '⚠ Hay un equipo repetido.'); btn.disabled = false; return; }
   const posibles = document.querySelectorAll('#items .desc.posible').length;
   if (!enCompletar && posibles && !confirm(`${posibles} línea(s) parecen equipos pero no se eligieron de la lista (en amarillo). El inventario podría no actualizarse. ¿Crear la guía igual?`)) { btn.disabled = false; return; }
   const tipoTxt = datos.tipo === 'ENTRADA' ? 'guía de ENTRADA (' + datos.centro + ' → ' + datos.destino + ')' : 'guía de despacho';
@@ -538,6 +778,7 @@ $('btnVista').onclick = () => {
   window.open(doc.output('bloburl'), '_blank');
 };
 $('btnItem').onclick = () => agregarItem();
+$('btnOtroEq').onclick = () => { const f = agregarFilaEq('ROV', false); f.b.input.focus(); };
 $('btnRecargar').onclick = cargarHistorial;
 
 // ---------- Configuración ----------

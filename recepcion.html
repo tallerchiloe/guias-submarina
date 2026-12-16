@@ -140,7 +140,8 @@ $('enviar').onclick = async () => {
   try {
     const r = await api('recibir', { recepcion: { nombre, rut, items, observacion: $('obs').value.trim() } });
     try { localStorage.setItem('sc_recibe_nombre', nombre); localStorage.setItem('sc_recibe_rut', rut); } catch (e) {}
-    aviso('ok', r.estado === 'COMPLETA' ? '✅ Recepción registrada: llegó todo. ¡Gracias!' : `⚠️ Recepción registrada con ${r.faltan} ítem(s) con problema. El taller ya quedó avisado.`);
+    aviso('ok', (r.estado === 'COMPLETA' ? '✅ Recepción registrada: llegó todo. ¡Gracias!' : `⚠️ Recepción registrada con ${r.faltan} ítem(s) con problema. El taller ya quedó avisado.`) +
+      (r.pdf ? ` <br><a href="${esc(r.pdf)}" target="_blank" rel="noopener">📄 Ver comprobante de recepción (PDF)</a>` : ''));
     const v = await api('verGuia'); pintar(v.guia, v.recepcion);
   } catch (e) { aviso('error', '⚠ ' + esc(e.message)); }
   finally { $('enviar').disabled = false; }

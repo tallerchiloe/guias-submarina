@@ -220,9 +220,9 @@
 
 <dialog id="dlg">
   <h2 style="margin-top:0;color:var(--azul)">Configuración</h2>
-  <p>Pega la URL de la aplicación web de Google Apps Script y la clave que aparece al ejecutar "configurar". Se guardan solo en este navegador.</p>
+  <p>Pega la URL de la aplicación web de Google Apps Script. Se guarda solo en este navegador. La clave ya no es necesaria.</p>
   <div class="campo"><label for="cfgUrl">URL de Apps Script</label><input id="cfgUrl" placeholder="https://script.google.com/macros/s/.../exec"></div>
-  <div class="campo"><label for="cfgClave">Clave</label><input id="cfgClave" type="password"></div>
+  <div class="campo"><label for="cfgClave">Clave (opcional)</label><input id="cfgClave" type="password"></div>
   <div class="acciones">
     <button class="btn btn-principal" id="cfgGuardar">Guardar y probar</button>
     <button class="btn btn-sec" id="cfgCerrar">Cerrar</button>
@@ -259,8 +259,8 @@ document.querySelectorAll('#talleres button').forEach(b => b.onclick = () => {
   ['listaPilotos', 'listaRetira'].forEach(id => $(id).innerHTML = ''); centrosLista = [];
   cargarHistorial();
 });
-// Puerto Montt entra sin clave; Chiloé la pide.
-function conectado() { return !!(cfg.url && (cfg.clave || taller === 'pmontt')); }
+// Ambos talleres entran sin clave.
+function conectado() { return !!cfg.url; }
 const libPDF = { jsPDF: window.jspdf.jsPDF, autoTable: (doc, o) => doc.autoTable(o) };
 let logo = null;
 

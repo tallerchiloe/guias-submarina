@@ -581,7 +581,21 @@ function leerItems() {
     descripcion: d.querySelector('.desc').value.trim()
   })).filter(i => i.cantidad || i.descripcion);
 }
-function leerDatos() {
+// Si el navegador tradujo la página, se devuelven los nombres originales de los equipos.
+function sinTraducir(v) {
+  return String(v == null ? '' : v)
+    .replace(/PERSIGUIENDO( A)?/gi, 'CHASING').replace(/Persiguiendo( a)?/g, 'Chasing')
+    .replace(/CONEXI[OÓ]N MARINA/gi, 'MARINE CONNECTION');
+}
+function limpiarTraduccion(o, vistos = new WeakSet()) {
+  if (typeof o === 'string') return sinTraducir(o);
+  if (!o || typeof o !== 'object' || vistos.has(o) || (typeof Node !== 'undefined' && o instanceof Node)) return o;
+  vistos.add(o);
+  Object.keys(o).forEach(k => { o[k] = limpiarTraduccion(o[k], vistos); });
+  return o;
+}
+function leerDatos() { return limpiarTraduccion(leerDatos0()); }
+function leerDatos0() {
   const eqSel = leerEquiposSel(), libres = leerItems(), c = bCentro.get();
   const numerar = new Set(eqSel.filter(x => x.kit).map(x => x.kit)).size > 1;
   const items = eqSel.map(x => itemDeEquipo(x, numerar)).concat(libres);

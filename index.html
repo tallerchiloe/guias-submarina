@@ -780,6 +780,8 @@ function pintarEstado() {
   const grupos = []; const pos = {};
   ver.forEach(e => { const k = e.kit || e.id; if (!(k in pos)) { pos[k] = grupos.length; grupos.push([]); } grupos[pos[k]].push(e); });
   const orden = { ROV: 0, CONTROLADOR: 1, SENSOR: 2, UMBILICAL: 3 };
+  const prio = e => ({ 'OPERATIVO EN TALLER': 0, 'OPERATIVO INCOMPLETO': 1, 'POR REVISAR': 2, 'POR REPARAR': 3, 'NO OPERATIVO': 4 }[e.cat] ?? 0);
+  grupos.sort((a, b) => Math.min(...a.map(prio)) - Math.min(...b.map(prio)));
   $('listaEstado').innerHTML = grupos.length ? grupos.map((g, gi) => {
     g.sort((a, b) => (orden[a.tipo] ?? 9) - (orden[b.tipo] ?? 9));
     const filas = g.map(e => `<label class="fila-est"><input type="checkbox" data-id="${esc(e.id)}" ${marcados.has(e.id) ? 'checked' : ''}>

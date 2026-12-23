@@ -125,6 +125,27 @@
   .foto img { width: 100%; height: 90px; object-fit: cover; display: block; }
   .foto span { display: block; font-size: .72rem; color: var(--suave); text-align: center; padding: 2px; }
   .foto button { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(192,57,43,.9); color: #fff; font-size: 1rem; cursor: pointer; line-height: 1; }
+  /* Estado de equipos en taller */
+  #secEstado summary { list-style: none; cursor: pointer; }
+  #secEstado summary::-webkit-details-marker { display: none; }
+  #secEstado summary h2 { margin: 0; }
+  #secEstado[open] summary h2 { margin-bottom: 14px; }
+  .flecha { margin-left: auto; font-size: .85rem; color: var(--suave); font-weight: 500; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .filtros button { border: 1px solid var(--borde); background: #fff; border-radius: 99px; padding: 6px 12px; font: inherit; font-size: .85rem; cursor: pointer; color: var(--texto); }
+  .filtros button.activo { background: var(--azul); border-color: var(--azul); color: #fff; }
+  .lista-est { max-height: 420px; overflow: auto; border: 1px solid var(--borde); border-radius: 10px; margin: 10px 0 14px; }
+  .kit-est { border-bottom: 1px solid var(--borde); }
+  .kit-est:last-child { border-bottom: 0; }
+  .kit-est .cab { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--celeste); font-size: .8rem; color: var(--azul); font-weight: 600; }
+  .fila-est { display: flex; align-items: center; gap: 10px; padding: 8px 10px; font-size: .9rem; cursor: pointer; }
+  .fila-est:hover { background: #f7fafc; }
+  .fila-est input, .kit-est .cab input { width: 18px; height: 18px; flex: none; margin: 0; }
+  .fila-est .eq { flex: 1; min-width: 0; }
+  .fila-est .eq small { color: var(--suave); }
+  .chip { font-size: .75rem; padding: 3px 8px; border-radius: 99px; white-space: nowrap; font-weight: 600; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+  .chip.no { background: #f9d6d5; color: #8c1d14; } .chip.rep { background: #fde6c8; color: #8a4b00; }
+  .chip.inc { background: #fff1b8; color: #6b5300; } .chip.ok { background: #dcf3e3; color: #14663f; }
   .ayuda { font-size: .8rem; color: var(--suave); margin-top: 6px; }
   #btnInstalar { display: none; }
   .talleres { display: flex; gap: 6px; background: var(--blanco); border: 1px solid var(--borde); border-radius: 12px; padding: 5px; margin-bottom: 16px; }
@@ -208,6 +229,29 @@
     </form>
   </section>
 
+  <details class="tarjeta" id="secEstado">
+    <summary><h2><span>🔧 Estado de equipos en taller · <span id="nombreTaller3">Taller Chiloé</span></span><span class="flecha" id="flechaEstado">Abrir ▾</span></h2></summary>
+    <p class="ayuda" style="margin-top:0">Para los equipos que están en el taller: marca los que revisaste y elige su nuevo estado. No se crea guía; queda anotado en la planilla (MOVIMIENTOS).</p>
+    <div class="filtros" id="filtrosEstado"></div>
+    <input id="buscaEstado" placeholder="Buscar por código o serie (últimos dígitos)" autocomplete="off">
+    <div class="lista-est" id="listaEstado"><div class="fila-est">Cargando…</div></div>
+    <div class="grid">
+      <div><label for="nuevoEstado">Nuevo estado</label>
+        <select id="nuevoEstado">
+          <option value="OPERATIVO">🟢 Operativo completo</option>
+          <option value="OPERATIVO INCOMPLETO">🟡 Operativo incompleto</option>
+          <option value="POR REVISAR">🟠 Por revisar</option>
+          <option value="POR REPARAR">🟠 Por reparar</option>
+          <option value="NO OPERATIVO">🔴 No operativo</option>
+        </select></div>
+      <div id="cajaFalta" style="display:none"><label for="faltaEstado">¿Qué le falta?</label><input id="faltaEstado" placeholder="Ej: umbilical, sensor, cargador"></div>
+      <div><label for="notaEstado">Nota (opcional)</label><input id="notaEstado" placeholder="Ej: cambio de motor"></div>
+      <div><label for="quienEstado">¿Quién hace el cambio?</label><input id="quienEstado" placeholder="Tu nombre"></div>
+    </div>
+    <div style="margin-top:14px"><button type="button" class="btn btn-principal" id="btnEstado" disabled>Guardar estado</button></div>
+    <div class="aviso" id="avisoEstado"></div>
+  </details>
+
   <section class="tarjeta">
     <h2><span>Historial · <span id="nombreTaller2">Taller Chiloé</span></span> <button class="btn btn-sec" id="btnRecargar" style="margin-left:auto;padding:6px 12px;font-size:.85rem">Actualizar</button></h2>
     <div class="tabla-wrap">
@@ -250,7 +294,7 @@ const TALLERES = { chiloe: { nombre: 'Taller Chiloé', corto: '', ubic: 'TALLER 
 let taller = /^tallerpmc\./i.test(location.hostname) ? 'pmontt' : 'chiloe';
 function mostrarTaller() {
   document.querySelectorAll('#talleres button').forEach(b => b.classList.toggle('activo', b.dataset.t === taller));
-  $('nombreTaller1').textContent = $('nombreTaller2').textContent = TALLERES[taller].nombre;
+  $('nombreTaller1').textContent = $('nombreTaller2').textContent = $('nombreTaller3').textContent = TALLERES[taller].nombre;
   document.title = 'Guías de Despacho · ' + TALLERES[taller].nombre;
 }
 document.querySelectorAll('#talleres button').forEach(b => b.onclick = () => {
@@ -259,6 +303,7 @@ document.querySelectorAll('#talleres button').forEach(b => b.onclick = () => {
   $('proximo').textContent = 'N° --'; $('aviso').className = 'aviso';
   ['listaPilotos', 'listaRetira'].forEach(id => $(id).innerHTML = ''); centrosLista = [];
   cargarHistorial();
+  eqTaller = null; if ($('secEstado').open) cargarEstado();
 });
 // Ambos talleres entran sin clave.
 function conectado() { return !!cfg.url; }
@@ -711,6 +756,65 @@ $('form').addEventListener('input', guardarBorrador);
 $('form').addEventListener('click', e => { if (e.target.closest('button')) guardarBorrador(); });
 
 // ---------- Historial ----------
+// ======================= Estado de equipos en taller =======================
+let eqTaller = null, filtroEst = 'TODOS';
+const marcados = new Set();
+const FILTROS_EST = [['TODOS', 'Todos'], ['NO OPERATIVO', '🔴 No operativo'], ['POR REPARAR', '🟠 Por reparar'], ['POR REVISAR', '🟠 Por revisar'],
+                     ['OPERATIVO INCOMPLETO', '🟡 Incompleto'], ['OPERATIVO EN TALLER', '🟢 Operativo']];
+function claseChip(cat) { return cat === 'NO OPERATIVO' ? 'no' : /REPAR|REVIS/.test(cat) ? 'rep' : cat === 'OPERATIVO INCOMPLETO' ? 'inc' : 'ok'; }
+async function cargarEstado() {
+  $('listaEstado').innerHTML = '<div class="fila-est">Cargando equipos del taller…</div>';
+  try { eqTaller = (await api('equiposTaller')).equipos; marcados.clear(); pintarEstado(); }
+  catch (e) { $('listaEstado').innerHTML = '<div class="fila-est">' + esc(e.message) + '</div>'; }
+}
+function pintarEstado() {
+  const lista = eqTaller || [];
+  $('filtrosEstado').innerHTML = FILTROS_EST.map(([k, t]) => {
+    const n = k === 'TODOS' ? lista.length : lista.filter(e => e.cat === k).length;
+    return `<button type="button" data-f="${k}" class="${k === filtroEst ? 'activo' : ''}">${t} (${n})</button>`;
+  }).join('');
+  $('filtrosEstado').querySelectorAll('button').forEach(b => b.onclick = () => { filtroEst = b.dataset.f; pintarEstado(); });
+  const q = $('buscaEstado').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const ver = lista.filter(e => (filtroEst === 'TODOS' || e.cat === filtroEst) &&
+    (!q || (e.codigo + e.serie).toUpperCase().replace(/[^A-Z0-9]/g, '').includes(q)));
+  const grupos = []; const pos = {};
+  ver.forEach(e => { const k = e.kit || e.id; if (!(k in pos)) { pos[k] = grupos.length; grupos.push([]); } grupos[pos[k]].push(e); });
+  const orden = { ROV: 0, CONTROLADOR: 1, SENSOR: 2, UMBILICAL: 3 };
+  $('listaEstado').innerHTML = grupos.length ? grupos.map((g, gi) => {
+    g.sort((a, b) => (orden[a.tipo] ?? 9) - (orden[b.tipo] ?? 9));
+    const filas = g.map(e => `<label class="fila-est"><input type="checkbox" data-id="${esc(e.id)}" ${marcados.has(e.id) ? 'checked' : ''}>
+      <span class="eq"><b>${esc(NOMBRE_TIPO[e.tipo] || e.tipo)}</b> ${esc(e.modelo)} · ${esc(e.codigo || e.serie)}${e.arriendo ? ' <small>(arriendo)</small>' : ''}<br><small>S/N ${esc(e.serie || '—')}</small></span>
+      <span class="chip ${claseChip(e.cat)}" title="${esc(e.estado)}">${esc(e.estado || e.cat)}</span></label>`).join('');
+    return g.length > 1
+      ? `<div class="kit-est"><label class="cab"><input type="checkbox" data-kit="${gi}" ${g.every(e => marcados.has(e.id)) ? 'checked' : ''}> Equipo completo (${g.length} piezas) · marcar todo</label>${filas}</div>`
+      : `<div class="kit-est">${filas}</div>`;
+  }).join('') : '<div class="fila-est">No hay equipos con ese filtro en ' + esc(TALLERES[taller].nombre) + '.</div>';
+  $('listaEstado').querySelectorAll('input[data-id]').forEach(c => c.onchange = () => { c.checked ? marcados.add(c.dataset.id) : marcados.delete(c.dataset.id); pintarEstado(); });
+  $('listaEstado').querySelectorAll('input[data-kit]').forEach(c => c.onchange = () => { grupos[c.dataset.kit].forEach(e => c.checked ? marcados.add(e.id) : marcados.delete(e.id)); pintarEstado(); });
+  $('btnEstado').disabled = !marcados.size;
+  $('btnEstado').textContent = marcados.size ? `Guardar estado (${marcados.size} ${marcados.size === 1 ? 'equipo' : 'equipos'})` : 'Guardar estado';
+}
+$('secEstado').addEventListener('toggle', () => { $('flechaEstado').textContent = $('secEstado').open ? 'Cerrar ▴' : 'Abrir ▾'; if ($('secEstado').open && !eqTaller) cargarEstado(); });
+$('buscaEstado').addEventListener('input', pintarEstado);
+$('nuevoEstado').onchange = () => { $('cajaFalta').style.display = $('nuevoEstado').value === 'OPERATIVO INCOMPLETO' ? '' : 'none'; };
+$('quienEstado').value = almacen.get('sc_quien_estado') || '';
+$('btnEstado').onclick = async () => {
+  const estado = $('nuevoEstado').value, falta = $('faltaEstado').value.trim(), quien = $('quienEstado').value.trim(), nota = $('notaEstado').value.trim();
+  if (estado === 'OPERATIVO INCOMPLETO' && !falta) { aviso($('avisoEstado'), 'error', '⚠ Escribe qué le falta al equipo.'); $('faltaEstado').focus(); return; }
+  if (!quien) { aviso($('avisoEstado'), 'error', '⚠ Escribe quién hace el cambio.'); $('quienEstado').focus(); return; }
+  const elegidos = (eqTaller || []).filter(e => marcados.has(e.id));
+  const txt = $('nuevoEstado').selectedOptions[0].textContent.replace(/^\S+\s/, '');
+  if (!confirm(`¿Dejar ${elegidos.length} equipo(s) como «${txt}»?\n\n` + elegidos.map(e => '· ' + (NOMBRE_TIPO[e.tipo] || e.tipo) + ' ' + (e.codigo || e.serie)).join('\n'))) return;
+  almacen.set('sc_quien_estado', quien);
+  $('btnEstado').disabled = true; aviso($('avisoEstado'), 'info', 'Guardando en la planilla…');
+  try {
+    const r = await api('cambiarEstado', { cambio: { ids: [...marcados], estado, falta, nota, quien } });
+    aviso($('avisoEstado'), 'ok', `✅ ${r.cambiados} equipo(s) quedaron como <b>${esc(r.estado)}</b>. El inventario ya está actualizado.`);
+    $('faltaEstado').value = $('notaEstado').value = '';
+    await cargarEstado();
+  } catch (e) { aviso($('avisoEstado'), 'error', '⚠ ' + esc(e.message)); $('btnEstado').disabled = false; }
+};
+
 async function cargarHistorial() {
   const tb = $('historial');
   if (!conectado()) return;

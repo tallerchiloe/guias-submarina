@@ -65,7 +65,6 @@
     <div class="tarjeta">
       <h2>Quién recibe</h2>
       <label class="campo" for="nombre">Nombre</label><input type="text" id="nombre" autocomplete="name" placeholder="Nombre y apellido">
-      <label class="campo" for="rut">RUT</label><input type="text" id="rut" inputmode="text" placeholder="12.345.678-9">
       <label class="campo" for="obs">Observación (opcional)</label><textarea id="obs" placeholder="Estado en que llegó, comentarios…"></textarea>
       <button type="button" class="btn btn-pri" id="enviar">Confirmar recepción</button>
       <div class="aviso" id="aviso"></div>
@@ -90,22 +89,8 @@ async function api(accion, extra) {
   return j;
 }
 function aviso(tipo, html) { $('aviso').className = 'aviso ' + tipo; $('aviso').innerHTML = html; }
-function formatoRut(v) {
-  const l = v.replace(/[^0-9kK]/g, '').toUpperCase();
-  if (l.length < 2) return l;
-  const cuerpo = l.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return cuerpo + '-' + l.slice(-1);
-}
-function rutValido(v) {
-  const l = v.replace(/[^0-9kK]/g, '').toUpperCase();
-  if (l.length < 2) return false;
-  let s = 0, m = 2;
-  for (let i = l.length - 2; i >= 0; i--) { s += Number(l[i]) * m; m = m === 7 ? 2 : m + 1; }
-  const dv = 11 - (s % 11), esperado = dv === 11 ? '0' : dv === 10 ? 'K' : String(dv);
-  return esperado === l.slice(-1);
-}
-$('rut').addEventListener('blur', () => { $('rut').value = formatoRut($('rut').value); });
-try { $('nombre').value = localStorage.getItem('sc_recibe_nombre') || ''; $('rut').value = localStorage.getItem('sc_recibe_rut') || ''; } catch (e) {}
+// Por privacidad ya no se pide el RUT. Se borra el que haya quedado guardado en este teléfono.
+try { localStorage.removeItem('sc_recibe_rut'); $('nombre').value = localStorage.getItem('sc_recibe_nombre') || ''; } catch (e) {}
 
 let guia = null;
 function pintar(g, rec) {
@@ -130,17 +115,16 @@ function pintar(g, rec) {
 }
 $('todo').onclick = () => document.querySelectorAll('.item input[type=checkbox]').forEach(c => { c.checked = true; c.closest('.item').classList.add('ok'); });
 $('enviar').onclick = async () => {
-  const nombre = $('nombre').value.trim(), rut = formatoRut($('rut').value);
+  const nombre = $('nombre').value.trim();
   if (!nombre) return aviso('error', 'Escribe el nombre de quien recibe.');
-  if (!rutValido(rut)) return aviso('error', 'El RUT no es válido. Revísalo (ej: 12.345.678-9).');
   const items = [...document.querySelectorAll('.item')].map(d => ({
     linea: Number(d.dataset.linea), ok: d.querySelector('input[type=checkbox]').checked, obs: d.querySelector('.que').value.trim() }));
   const faltan = items.filter(i => !i.ok).length;
   if (faltan && !confirm(`${faltan} ítem(s) quedan SIN marcar (no recibidos). ¿Confirmar así?`)) return;
   $('enviar').disabled = true; aviso('info', 'Guardando la recepción…');
   try {
-    const r = await api('recibir', { recepcion: { nombre, rut, items, observacion: $('obs').value.trim() } });
-    try { localStorage.setItem('sc_recibe_nombre', nombre); localStorage.setItem('sc_recibe_rut', rut); } catch (e) {}
+    const r = await api('recibir', { recepcion: { nombre, items, observacion: $('obs').value.trim() } });
+    try { localStorage.setItem('sc_recibe_nombre', nombre); } catch (e) {}
     aviso('ok', (r.estado === 'COMPLETA' ? '✅ Recepción registrada: llegó todo. ¡Gracias!' : `⚠️ Recepción registrada con ${r.faltan} ítem(s) con problema. El taller ya quedó avisado.`) +
       (r.pdf ? ` <br><a href="${esc(r.pdf)}" target="_blank" rel="noopener">📄 Ver comprobante de recepción (PDF)</a>` : ''));
     const v = await api('verGuia'); pintar(v.guia, v.recepcion);

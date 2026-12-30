@@ -57,8 +57,8 @@
       <div class="datos" id="datos"></div>
     </div>
     <div class="tarjeta">
-      <h2>¿Qué llegó?</h2>
-      <div class="resumen">Marca ✓ cada cosa que recibiste. Si algo no llegó o llegó con problemas, déjalo sin marcar y escribe qué pasó.</div>
+      <h2 id="quellego">¿Qué llegó?</h2>
+      <div class="resumen" id="ayudaItems">Marca ✓ cada cosa que recibiste. Si algo no llegó o llegó con problemas, déjalo sin marcar y escribe qué pasó.</div>
       <button type="button" class="btn btn-sec" id="todo">✓ Marcar todo como recibido</button>
       <div id="items" style="margin-top:12px"></div>
     </div>
@@ -105,11 +105,16 @@ function pintar(g, rec) {
   $('estado').innerHTML = est === 'COMPLETA' ? `<span class="estado e-ok">✅ Recibida completa</span> <small>${esc(g.recibidoPor)} · ${esc(g.fechaRecepcion)}</small>`
     : est === 'CON DIFERENCIAS' ? `<span class="estado e-dif">⚠️ Recibida con diferencias</span> <small>${esc(g.recibidoPor)} · ${esc(g.fechaRecepcion)}</small>`
     : '<span class="estado e-pend">⏳ Pendiente de recepción</span>';
-  if (est !== 'PENDIENTE') $('enviar').textContent = 'Volver a registrar la recepción';
+  // Recepción siempre en el taller: en una salida a un centro, lo que se marca es lo que VOLVIÓ al taller.
+  $('quellego').textContent = g.retorno ? '¿Qué volvió al taller?' : '¿Qué llegó al taller?';
+  $('ayudaItems').textContent = g.retorno
+    ? 'Marca ✓ cada equipo que volvió. Lo que no marques sigue en el centro y lo puedes recepcionar después con este mismo QR.'
+    : 'Marca ✓ cada cosa que recibiste. Si algo no llegó o llegó con problemas, déjalo sin marcar y escribe qué pasó.';
+  if (est !== 'PENDIENTE') $('enviar').textContent = g.retorno ? 'Registrar lo que volvió' : 'Volver a registrar la recepción';
   $('items').innerHTML = g.items.length ? g.items.map(it => `
-    <div class="item" data-linea="${it.linea}">
-      <label><input type="checkbox"><span>${esc(it.texto)}${it.equipoId ? '<span class="tag">EQUIPO</span>' : ''}</span></label>
-      <input type="text" class="que" placeholder="¿Qué pasó? (no llegó, llegó dañado, faltan unidades…)">
+    <div class="item${it.yaRecibido ? ' ok' : ''}" data-linea="${it.linea}" data-ya="${it.yaRecibido ? 1 : ''}">
+      <label><input type="checkbox"${it.yaRecibido ? ' checked disabled' : ''}><span>${esc(it.texto)}${it.equipoId ? '<span class="tag">EQUIPO</span>' : ''}${it.yaRecibido ? '<span class="tag">YA RECIBIDO</span>' : ''}</span></label>
+      ${it.yaRecibido ? '' : `<input type="text" class="que" placeholder="${g.retorno ? 'Comentario (estado en que volvió…)' : '¿Qué pasó? (no llegó, llegó dañado, faltan unidades…)'}">`}
     </div>`).join('') : '<div class="resumen">Esta guía no tiene líneas de detalle.</div>';
   document.querySelectorAll('.item input[type=checkbox]').forEach(c => c.onchange = () => c.closest('.item').classList.toggle('ok', c.checked));
 }
@@ -118,14 +123,17 @@ $('enviar').onclick = async () => {
   const nombre = $('nombre').value.trim();
   if (!nombre) return aviso('error', 'Escribe el nombre de quien recibe.');
   const items = [...document.querySelectorAll('.item')].map(d => ({
-    linea: Number(d.dataset.linea), ok: d.querySelector('input[type=checkbox]').checked, obs: d.querySelector('.que').value.trim() }));
+    linea: Number(d.dataset.linea), ok: d.querySelector('input[type=checkbox]').checked, obs: d.querySelector('.que') ? d.querySelector('.que').value.trim() : '' }));
+  const nuevos = items.filter((i, k) => i.ok && !document.querySelectorAll('.item')[k].dataset.ya).length;
+  if (!nuevos) return aviso('error', 'Marca al menos un ítem recibido.');
   const faltan = items.filter(i => !i.ok).length;
-  if (faltan && !confirm(`${faltan} ítem(s) quedan SIN marcar (no recibidos). ¿Confirmar así?`)) return;
+  if (faltan && !confirm(`${faltan} ítem(s) quedan SIN marcar. ¿Confirmar así?`)) return;
   $('enviar').disabled = true; aviso('info', 'Guardando la recepción…');
   try {
     const r = await api('recibir', { recepcion: { nombre, items, observacion: $('obs').value.trim() } });
     try { localStorage.setItem('sc_recibe_nombre', nombre); } catch (e) {}
-    aviso('ok', (r.estado === 'COMPLETA' ? '✅ Recepción registrada: llegó todo. ¡Gracias!' : `⚠️ Recepción registrada con ${r.faltan} ítem(s) con problema. El taller ya quedó avisado.`) +
+    aviso('ok', (r.retorno ? (r.estado === 'COMPLETA' ? '✅ Recepción registrada: volvió todo al taller.' : `✅ Recepción registrada. Quedan ${r.faltan} ítem(s) por volver; se reciben después con este mismo QR.`)
+      : r.estado === 'COMPLETA' ? '✅ Recepción registrada: llegó todo. ¡Gracias!' : `⚠️ Recepción registrada con ${r.faltan} ítem(s) con problema. El taller ya quedó avisado.`) +
       (r.pdf ? ` <br><a href="${esc(r.pdf)}" target="_blank" rel="noopener">📄 Ver comprobante de recepción (PDF)</a>` : ''));
     const v = await api('verGuia'); pintar(v.guia, v.recepcion);
   } catch (e) { aviso('error', '⚠ ' + esc(e.message)); }

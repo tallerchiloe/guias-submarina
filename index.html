@@ -834,7 +834,7 @@ async function cargarHistorial() {
     tb.innerHTML = j.guias.length ? j.guias.map(g => `<tr>
         <td><strong>${esc(GuiaPDF.formatoNumero(g.numero))}</strong></td><td>${esc(g.fecha)}</td>
         <td>${g.tipo === 'ENTRADA' ? '<span class="badge b-ent">📥 Entrada</span> ' + esc(g.centro) + ' → ' + esc(g.destino) : esc(g.centro)}</td><td>${esc(g.piloto)}</td>
-        <td>${!g.token || !(g.tipo === 'ENTRADA' || /^TALLER/i.test(g.destino || g.centro || '')) ? '—' : g.recepcion === 'COMPLETA' ? `<span class="badge b-ok" title="${esc(g.recibidoPor)} · ${esc(g.fechaRecepcion)}">✅ Recibida</span>`
+        <td>${!g.token ? '—' : g.recepcion === 'COMPLETA' ? `<span class="badge b-ok" title="${esc(g.recibidoPor)} · ${esc(g.fechaRecepcion)}">✅ Recibida</span>`
              : g.recepcion === 'CON DIFERENCIAS' ? `<span class="badge b-dif" title="${esc(g.recibidoPor)} · ${esc(g.fechaRecepcion)}">⚠️ Con diferencias</span>`
              : '<span class="badge b-pend">⏳ Pendiente</span>'}</td>
         <td>${g.pdf ? `<a href="${esc(g.pdf)}" target="_blank" rel="noopener">Abrir</a>`
@@ -918,9 +918,8 @@ $('form').addEventListener('submit', async ev => {
       tokensCreados[numero] = res.token;
     }
     const token = tokensCreados[numero] || (ultimasGuias.find(g => Number(g.numero) === Number(numero)) || {}).token || '';
-    // El QR de recepción va solo en guías que llegan a un taller (no en las salidas a centros / pilotos).
-    const paraTaller = datos.tipo === 'ENTRADA' || /^TALLER/i.test(datos.centro || '');
-    const qr = token && paraTaller ? urlRecepcion(tk, numero, token) : '';
+    // El QR se escanea siempre en el taller: en una salida, cuando el equipo vuelve; en una entrada, cuando llega.
+    const qr = token ? urlRecepcion(tk, numero, token) : '';
     const num = GuiaPDF.formatoNumero(numero);
     const doc = GuiaPDF.generarGuiaPDF(libPDF, Object.assign({ numero, fotos, taller: t.nombre, qr }, datos), logo);
     const nombre = `Guia_${datos.tipo === 'ENTRADA' ? 'Entrada' : 'Despacho'}_${t.corto ? t.corto + '_' : ''}${num}_${datos.centro.replace(/[^\wáéíóúñÁÉÍÓÚÑ-]+/g, '_')}.pdf`;
@@ -936,7 +935,7 @@ $('form').addEventListener('submit', async ev => {
     if (!enCompletar) borrarBorrador(); // la guía ya existe: el borrador ya no hace falta
     salirCompletar(false);
     limpiar();
-    aviso($('aviso'), 'ok', `✅ ${t.nombre}: guía N° ${num} guardada en Drive. <a href="${esc(r.url)}" target="_blank" rel="noopener">Ver PDF</a>${qr ? ' · Al llegar al taller, escanear el QR del PDF para confirmar la recepción.' : ''}`);
+    aviso($('aviso'), 'ok', `✅ ${t.nombre}: guía N° ${num} guardada en Drive. <a href="${esc(r.url)}" target="_blank" rel="noopener">Ver PDF</a>${qr ? (datos.tipo === 'ENTRADA' || /^TALLER/i.test(datos.centro || '') ? ' · Al llegar al taller, escanear el QR del PDF para recepcionar.' : ' · Cuando el equipo vuelva, escanear el QR del PDF en el taller para recepcionarlo.') : ''}`);
     cargarHistorial();
     try { doc.save(nombre); } catch (e) {}
   } catch (e) {
